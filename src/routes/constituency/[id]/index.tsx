@@ -4,8 +4,14 @@ import {
   type DocumentHead,
   type StaticGenerateHandler,
 } from "@builder.io/qwik-city";
+import {
+  CandidateCard,
+  ElectionTypeBadge,
+  PartyBar,
+  PartyLegend,
+  SourceBadge,
+} from "@/components/civic";
 import type {
-  CandidateResult,
   DataSource,
   ElectionResult,
   MockConstituency,
@@ -166,15 +172,7 @@ export default component$(() => {
                   {selectedResult.electionYear}
                 </h2>
               </div>
-              <div
-                class="border px-3 py-2 text-sm font-semibold"
-                style={{
-                  borderColor: getPartyColor(selectedResult.winner.party),
-                  color: getPartyColor(selectedResult.winner.party),
-                }}
-              >
-                {selectedResult.winner.party}
-              </div>
+              <ElectionTypeBadge type={selectedResult.electionType} />
             </div>
 
             <p class="mt-5 max-w-2xl text-lg leading-8">
@@ -211,10 +209,17 @@ export default component$(() => {
                 {selectedResult.candidates.length} candidates
               </p>
             </div>
+            <div class="mt-4">
+              <PartyLegend
+                parties={selectedResult.candidates.map(
+                  (candidate) => candidate.party,
+                )}
+              />
+            </div>
 
             <div class="mt-5 grid gap-3">
               {selectedResult.candidates.map((candidate) => (
-                <CandidateRow
+                <CandidateCard
                   key={candidate.candidateId}
                   candidate={candidate}
                 />
@@ -309,45 +314,6 @@ export const MetricCard = component$<{ label: string; value: string }>(
   ),
 );
 
-export const CandidateRow = component$<{ candidate: CandidateResult }>(
-  ({ candidate }) => {
-    const partyColor = getPartyColor(candidate.party);
-
-    return (
-      <article class="grid gap-3 border-t editorial-rule pt-3 md:grid-cols-[1fr_160px] md:items-center">
-        <div>
-          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 class="font-semibold">{candidate.name}</h3>
-            <span class="text-sm font-semibold" style={{ color: partyColor }}>
-              {candidate.party}
-            </span>
-            {candidate.isWinner && (
-              <span class="text-xs uppercase tracking-[0.14em] text-[var(--color-muted)]">
-                winner
-              </span>
-            )}
-          </div>
-          <div class="mt-2 h-2 overflow-hidden bg-[var(--color-rule)]">
-            <span
-              class="block h-full"
-              style={{
-                width: `${candidate.voteShare}%`,
-                backgroundColor: partyColor,
-              }}
-            />
-          </div>
-        </div>
-        <p class="text-left font-semibold md:text-right">
-          {candidate.votes.toLocaleString()}{" "}
-          <span class="text-sm text-[var(--color-muted)]">
-            ({candidate.voteShare.toFixed(1)}%)
-          </span>
-        </p>
-      </article>
-    );
-  },
-);
-
 export const HistoryPanel = component$<{
   constituency: MockConstituency;
 }>(({ constituency }) => (
@@ -362,15 +328,16 @@ export const HistoryPanel = component$<{
           class="grid gap-3 border-t editorial-rule pt-3 md:grid-cols-[90px_1fr_90px] md:items-center"
         >
           <p class="font-semibold">{result.electionYear}</p>
-          <div class="h-2 overflow-hidden bg-[var(--color-rule)]">
-            <span
-              class="block h-full"
-              style={{
-                width: `${result.winner.voteShare}%`,
-                backgroundColor: getPartyColor(result.winner.party),
-              }}
-            />
-          </div>
+          <PartyBar
+            label={`${result.electionYear} winner vote share`}
+            segments={[
+              {
+                label: result.winner.name,
+                party: result.winner.party,
+                percentage: result.winner.voteShare,
+              },
+            ]}
+          />
           <p class="text-sm font-semibold md:text-right">
             {result.winner.party} {result.winner.voteShare.toFixed(1)}%
           </p>
@@ -396,9 +363,10 @@ export const LocalGovernmentPanel = component$<{ wards: WardResult[] }>(
             </p>
             <div class="mt-3 grid gap-2">
               {ward.candidates.map((candidate) => (
-                <CandidateMiniBar
+                <CandidateCard
                   key={candidate.candidateId}
                   candidate={candidate}
+                  compact
                 />
               ))}
             </div>
@@ -406,26 +374,6 @@ export const LocalGovernmentPanel = component$<{ wards: WardResult[] }>(
         ))}
       </div>
     </section>
-  ),
-);
-
-export const CandidateMiniBar = component$<{ candidate: CandidateResult }>(
-  ({ candidate }) => (
-    <div>
-      <div class="flex justify-between gap-3 text-sm">
-        <span>{candidate.party}</span>
-        <span>{candidate.voteShare.toFixed(1)}%</span>
-      </div>
-      <div class="mt-1 h-1.5 overflow-hidden bg-[var(--color-rule)]">
-        <span
-          class="block h-full"
-          style={{
-            width: `${candidate.voteShare}%`,
-            backgroundColor: getPartyColor(candidate.party),
-          }}
-        />
-      </div>
-    </div>
   ),
 );
 
@@ -448,17 +396,10 @@ export const SourcePanel = component$<{ sources: DataSource[] }>(
         </p>
         <div class="mt-4 grid gap-3">
           {uniqueSources.map((source) => (
-            <article
+            <SourceBadge
               key={`${source.documentName}-${source.urlOrPath}-${source.pageNumber}`}
-              class="border-t editorial-rule pt-3 text-sm leading-6"
-            >
-              <p class="font-semibold">{source.documentName ?? source.name}</p>
-              <p class="text-[var(--color-muted)]">{source.urlOrPath}</p>
-              <p class="text-[var(--color-muted)]">
-                {source.pageNumber ? `Page ${source.pageNumber}. ` : ""}
-                {source.confidence ?? "source"} extract
-              </p>
-            </article>
+              source={source}
+            />
           ))}
         </div>
       </section>

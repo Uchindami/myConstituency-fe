@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+:root {
+  --font-heading: "BBC Reith Serif", Georgia, serif;
+  --font-body: "BBC Reith Sans", Arial, sans-serif;
+  --color-ink: #0a0a0a;
+  --color-paper: #f5f0e8;
+  --color-rule: #d4c9b8;
+  --color-muted: #6b6560;
+  --color-panel: #fffaf2;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--color-paper);
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+.page-shell {
+  width: min(1120px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+.editorial-rule {
+  border-color: var(--color-rule);
+}

@@ -4,10 +4,10 @@ import {
   type DocumentHead,
   type StaticGenerateHandler,
 } from "@builder.io/qwik-city";
+import { DominanceTimeline, VoteSwingChart } from "@/components/charts";
 import {
   CandidateCard,
   ElectionTypeBadge,
-  PartyBar,
   PartyLegend,
   SourceBadge,
 } from "@/components/civic";
@@ -227,7 +227,9 @@ export default component$(() => {
             </div>
           </section>
 
-          <HistoryPanel constituency={constituency} />
+          <DominanceTimeline results={constituency.results} />
+
+          <VoteSwingChart results={constituency.results} />
 
           {selectedResult.localGovernment && (
             <LocalGovernmentPanel
@@ -313,39 +315,6 @@ export const MetricCard = component$<{ label: string; value: string }>(
     </div>
   ),
 );
-
-export const HistoryPanel = component$<{
-  constituency: MockConstituency;
-}>(({ constituency }) => (
-  <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-    <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-      Dominance history
-    </p>
-    <div class="mt-5 grid gap-3">
-      {constituency.results.map((result) => (
-        <div
-          key={result.electionYear}
-          class="grid gap-3 border-t editorial-rule pt-3 md:grid-cols-[90px_1fr_90px] md:items-center"
-        >
-          <p class="font-semibold">{result.electionYear}</p>
-          <PartyBar
-            label={`${result.electionYear} winner vote share`}
-            segments={[
-              {
-                label: result.winner.name,
-                party: result.winner.party,
-                percentage: result.winner.voteShare,
-              },
-            ]}
-          />
-          <p class="text-sm font-semibold md:text-right">
-            {result.winner.party} {result.winner.voteShare.toFixed(1)}%
-          </p>
-        </div>
-      ))}
-    </div>
-  </section>
-));
 
 export const LocalGovernmentPanel = component$<{ wards: WardResult[] }>(
   ({ wards }) => (

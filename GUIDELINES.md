@@ -41,6 +41,15 @@ bun run lint
 bun run format
 ```
 
+## Verification Boundary
+
+Do not run human-style UI tests such as clicking buttons, judging presentation,
+or manually checking visual polish in a browser unless explicitly requested.
+The user will perform those checks.
+
+Use code-level and build-level verification by default: formatting, linting,
+type checks, production builds, and route/content smoke checks where useful.
+
 ## Qwik Rules
 
 Use `routeLoader$` for route-level data, `routeAction$` for form mutations,

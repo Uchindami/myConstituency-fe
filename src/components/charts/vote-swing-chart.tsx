@@ -53,22 +53,18 @@ export const VoteSwingChart = component$<{
   });
 
   return (
-    <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-      <div class="flex flex-wrap items-end justify-between gap-3">
+    <section class="panel">
+      <div class="row-between">
         <div>
-          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-            Vote swing
-          </p>
-          <h2 class="mt-2 font-[var(--font-heading)] text-3xl">
-            Winner margin over runner-up
-          </h2>
+          <p class="eyebrow">Vote swing</p>
+          <h2 class="title-md mt-sm">Winner margin over runner-up</h2>
         </div>
-        <p class="text-sm text-[var(--color-muted)]">percentage points</p>
+        <p class="text-sm muted">percentage points</p>
       </div>
 
       <svg
         ref={chartRef}
-        class="mt-5 h-auto w-full"
+        class="chart-svg"
         role="img"
         viewBox={`0 0 ${chartWidth} ${chartHeight}`}
       >
@@ -140,7 +136,7 @@ export const VoteSwingChart = component$<{
         </g>
       </svg>
 
-      <p class="mt-3 text-sm leading-6 text-[var(--color-muted)]">
+      <p class="chart-summary">
         {points
           .map((point) => {
             const runnerUp = point.runnerUpParty

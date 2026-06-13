@@ -63,14 +63,12 @@ export default component$(() => {
 
   if (!detail.value) {
     return (
-      <main class="page-shell py-16">
+      <main class="page-shell section-pad">
         <a class="text-sm font-semibold" href="/search/">
           Back to search
         </a>
-        <h1 class="mt-6 font-[var(--font-heading)] text-4xl">
-          Constituency not found
-        </h1>
-        <p class="mt-4 max-w-2xl text-[var(--color-muted)]">
+        <h1 class="title-lg mt-lg">Constituency not found</h1>
+        <p class="lead">
           This sample is not available yet. Use the browse page to open one of
           the source-backed constituencies in the MVP dataset.
         </p>
@@ -92,24 +90,20 @@ export default component$(() => {
 
   return (
     <main>
-      <section class="border-b editorial-rule">
-        <div class="page-shell grid gap-8 py-10 lg:grid-cols-[1.15fr_0.85fr] lg:py-14">
+      <section class="section-border-bottom">
+        <div class="page-shell hero-grid">
           <div>
             <a class="text-sm font-semibold" href="/search/">
               Back to search
             </a>
-            <p class="mt-6 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+            <p class="eyebrow-spaced">
               {constituency.district}, {constituency.region}
             </p>
-            <h1 class="mt-3 font-[var(--font-heading)] text-5xl leading-tight md:text-6xl">
-              {constituency.name}
-            </h1>
-            <p class="mt-5 max-w-3xl text-lg leading-8 text-[var(--color-muted)]">
+            <h1 class="title-xl mt-sm">{constituency.name}</h1>
+            <p class="lead">
               Current boundary-era constituency code{" "}
-              <strong class="text-[var(--color-ink)]">
-                {constituency.constituencyCode}
-              </strong>{" "}
-              with {constituency.wards.length} ward samples and{" "}
+              <strong>{constituency.constituencyCode}</strong> with{" "}
+              {constituency.wards.length} ward samples and{" "}
               {constituency.voterRegistration2025?.registeredVoters.toLocaleString()}{" "}
               registered voters in the 2025 MEC registration extract.
             </p>
@@ -119,12 +113,10 @@ export default component$(() => {
         </div>
       </section>
 
-      <section class="page-shell grid gap-8 py-10 lg:grid-cols-[280px_1fr]">
+      <section class="page-shell detail-grid">
         <aside>
-          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-            Election year
-          </p>
-          <div class="mt-4 grid gap-2">
+          <p class="eyebrow">Election year</p>
+          <div class="stack-tight mt-md">
             {electionYears.map((year) => {
               const result = constituency.results.find(
                 (entry) => entry.electionYear === year,
@@ -134,27 +126,23 @@ export default component$(() => {
                 <button
                   key={year}
                   class={[
-                    "border px-4 py-3 text-left transition-colors",
-                    selectedYear.value === year
-                      ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]"
-                      : "editorial-rule bg-[var(--color-panel)] hover:border-[var(--color-ink)]",
+                    "year-button",
+                    selectedYear.value === year ? "year-button-active" : "",
                   ]}
                   type="button"
                   onClick$={() => {
                     selectedYear.value = year;
                   }}
                 >
-                  <span class="block text-lg font-semibold">{year}</span>
-                  <span class="mt-1 block text-sm opacity-80">
-                    {result?.winner.party} won
-                  </span>
+                  <span class="font-semibold">{year}</span>
+                  <span class="mt-xs text-sm">{result?.winner.party} won</span>
                 </button>
               );
             })}
           </div>
         </aside>
 
-        <div class="grid gap-6">
+        <div class="detail-main">
           {boundaryMismatch && (
             <BoundaryWarning
               currentBoundary={constituency.boundaryVersion}
@@ -162,24 +150,18 @@ export default component$(() => {
             />
           )}
 
-          <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
+          <section class="panel">
+            <div class="row-between">
               <div>
-                <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-                  Parliamentary result
-                </p>
-                <h2 class="mt-2 font-[var(--font-heading)] text-4xl">
-                  {selectedResult.electionYear}
-                </h2>
+                <p class="eyebrow">Parliamentary result</p>
+                <h2 class="title-lg mt-sm">{selectedResult.electionYear}</h2>
               </div>
               <ElectionTypeBadge type={selectedResult.electionType} />
             </div>
 
-            <p class="mt-5 max-w-2xl text-lg leading-8">
-              {getVoteShareSummary(selectedResult)}
-            </p>
+            <p class="lead">{getVoteShareSummary(selectedResult)}</p>
 
-            <div class="mt-6 grid gap-4 md:grid-cols-3">
+            <div class="metric-grid card-grid mt-lg">
               <MetricCard
                 label="valid votes"
                 value={formatOptionalNumber(selectedResult.totalValidVotes)}
@@ -195,21 +177,17 @@ export default component$(() => {
             </div>
           </section>
 
-          <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-            <div class="flex flex-wrap items-end justify-between gap-3">
+          <section class="panel">
+            <div class="row-between">
               <div>
-                <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-                  Candidate results
-                </p>
-                <h2 class="mt-2 font-[var(--font-heading)] text-3xl">
-                  Vote share
-                </h2>
+                <p class="eyebrow">Candidate results</p>
+                <h2 class="title-md mt-sm">Vote share</h2>
               </div>
-              <p class="text-sm text-[var(--color-muted)]">
+              <p class="text-sm muted">
                 {selectedResult.candidates.length} candidates
               </p>
             </div>
-            <div class="mt-4">
+            <div class="mt-md">
               <PartyLegend
                 parties={selectedResult.candidates.map(
                   (candidate) => candidate.party,
@@ -217,7 +195,7 @@ export default component$(() => {
               />
             </div>
 
-            <div class="mt-5 grid gap-3">
+            <div class="card-grid mt-lg">
               {selectedResult.candidates.map((candidate) => (
                 <CandidateCard
                   key={candidate.candidateId}
@@ -257,30 +235,28 @@ export const MapSummaryCard = component$<{
   const winnerColor = getPartyColor(result.winner.party);
 
   return (
-    <div class="border editorial-rule bg-[var(--color-panel)] p-5">
-      <div class="flex items-center justify-between gap-4">
-        <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-          Map preview
-        </p>
-        <p class="text-sm text-[var(--color-muted)]">
+    <div class="panel">
+      <div class="row-between-center">
+        <p class="eyebrow">Map preview</p>
+        <p class="text-sm muted">
           {constituency.coordinates.lat.toFixed(3)},{" "}
           {constituency.coordinates.lng.toFixed(3)}
         </p>
       </div>
       <div
-        class="mt-5 grid aspect-[4/3] place-items-center border editorial-rule"
+        class="map-preview"
         style={{
           background: `linear-gradient(135deg, ${winnerColor} 0 24%, transparent 24% 100%), radial-gradient(circle at 50% 50%, ${winnerColor} 0 15%, transparent 16% 100%)`,
         }}
       >
-        <div class="border border-[var(--color-ink)] bg-[var(--color-paper)] px-5 py-4 text-center">
+        <div class="map-label">
           <p class="font-semibold">{constituency.name}</p>
-          <p class="mt-1 text-sm text-[var(--color-muted)]">
+          <p class="mt-xs text-sm muted">
             {result.electionYear} winner: {result.winner.party}
           </p>
         </div>
       </div>
-      <p class="mt-4 text-sm leading-6 text-[var(--color-muted)]">
+      <p class="mt-md text-sm muted">
         Static layout placeholder for the Phase 7 MapLibre layer. Winner color
         already follows the party registry.
       </p>
@@ -292,11 +268,9 @@ export const BoundaryWarning = component$<{
   currentBoundary: string;
   selectedBoundary: string;
 }>(({ currentBoundary, selectedBoundary }) => (
-  <aside class="border border-[var(--color-ink)] bg-[var(--color-paper)] p-5">
-    <p class="text-sm font-semibold uppercase tracking-[0.16em]">
-      Boundary caution
-    </p>
-    <p class="mt-2 leading-7 text-[var(--color-muted)]">
+  <aside class="panel">
+    <p class="eyebrow">Boundary caution</p>
+    <p class="mt-sm muted">
       You are viewing a {selectedBoundary} election result inside the current{" "}
       {currentBoundary} constituency profile. Malawi moved from 193 to 229
       constituencies after the 2022 boundary review, so historic comparisons
@@ -307,30 +281,26 @@ export const BoundaryWarning = component$<{
 
 export const MetricCard = component$<{ label: string; value: string }>(
   ({ label, value }) => (
-    <div class="border-t editorial-rule pt-3">
-      <p class="text-2xl font-semibold">{value}</p>
-      <p class="mt-1 text-xs uppercase tracking-[0.14em] text-[var(--color-muted)]">
-        {label}
-      </p>
+    <div class="rule-top">
+      <p class="metric-value">{value}</p>
+      <p class="stat-label">{label}</p>
     </div>
   ),
 );
 
 export const LocalGovernmentPanel = component$<{ wards: WardResult[] }>(
   ({ wards }) => (
-    <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-      <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-        Local government sample
-      </p>
-      <div class="mt-5 grid gap-4 md:grid-cols-2">
+    <section class="panel">
+      <p class="eyebrow">Local government sample</p>
+      <div class="ward-grid mt-lg">
         {wards.map((ward) => (
-          <article key={ward.wardId} class="border-t editorial-rule pt-3">
+          <article key={ward.wardId} class="rule-top">
             <h3 class="font-semibold">{ward.wardName}</h3>
-            <p class="mt-1 text-sm text-[var(--color-muted)]">
+            <p class="mt-xs text-sm muted">
               {ward.winner.name} won for {ward.winner.party} with{" "}
               {ward.winner.voteShare.toFixed(1)}%.
             </p>
-            <div class="mt-3 grid gap-2">
+            <div class="stack-tight mt-sm">
               {ward.candidates.map((candidate) => (
                 <CandidateCard
                   key={candidate.candidateId}
@@ -359,11 +329,9 @@ export const SourcePanel = component$<{ sources: DataSource[] }>(
     );
 
     return (
-      <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-        <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-          Sources
-        </p>
-        <div class="mt-4 grid gap-3">
+      <section class="panel">
+        <p class="eyebrow">Sources</p>
+        <div class="card-grid mt-md">
           {uniqueSources.map((source) => (
             <SourceBadge
               key={`${source.documentName}-${source.urlOrPath}-${source.pageNumber}`}

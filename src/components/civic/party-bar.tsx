@@ -11,12 +11,12 @@ export const PartyBar = component$<{
   segments: PartyBarSegment[];
   heightClass?: string;
   label: string;
-}>(({ segments, heightClass = "h-2", label }) => (
+}>(({ segments, heightClass = "party-bar-sm", label }) => (
   <div
     class={[
-      "flex overflow-hidden bg-[var(--color-rule)]",
+      "party-bar",
       heightClass,
-      segments.length > 1 ? "border border-[var(--color-rule)]" : "",
+      segments.length > 1 ? "party-bar-framed" : "",
     ]}
     aria-label={label}
     role="img"
@@ -24,7 +24,7 @@ export const PartyBar = component$<{
     {segments.map((segment) => (
       <span
         key={`${segment.party}-${segment.label}`}
-        class="block h-full"
+        class="party-bar-segment"
         style={{
           width: `${segment.percentage}%`,
           backgroundColor: getPartyColor(segment.party),

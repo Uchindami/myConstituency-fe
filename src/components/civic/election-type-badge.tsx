@@ -9,8 +9,4 @@ const electionTypeLabels: Record<ElectionType, string> = {
 
 export const ElectionTypeBadge = component$<{
   type: ElectionType;
-}>(({ type }) => (
-  <span class="inline-flex border border-[var(--color-rule)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
-    {electionTypeLabels[type]}
-  </span>
-));
+}>(({ type }) => <span class="badge">{electionTypeLabels[type]}</span>);

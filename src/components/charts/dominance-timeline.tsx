@@ -53,24 +53,18 @@ export const DominanceTimeline = component$<{
   });
 
   return (
-    <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-      <div class="flex flex-wrap items-end justify-between gap-3">
+    <section class="panel">
+      <div class="row-between">
         <div>
-          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-            Dominance timeline
-          </p>
-          <h2 class="mt-2 font-[var(--font-heading)] text-3xl">
-            Winning vote share by year
-          </h2>
+          <p class="eyebrow">Dominance timeline</p>
+          <h2 class="title-md mt-sm">Winning vote share by year</h2>
         </div>
-        <p class="text-sm text-[var(--color-muted)]">
-          {points.length} elections
-        </p>
+        <p class="text-sm muted">{points.length} elections</p>
       </div>
 
       <svg
         ref={chartRef}
-        class="mt-5 h-auto w-full"
+        class="chart-svg"
         role="img"
         viewBox={`0 0 ${chartWidth} ${chartHeight}`}
       >
@@ -141,7 +135,7 @@ export const DominanceTimeline = component$<{
         </g>
       </svg>
 
-      <p class="mt-3 text-sm leading-6 text-[var(--color-muted)]">
+      <p class="chart-summary">
         {points
           .map(
             (point) =>

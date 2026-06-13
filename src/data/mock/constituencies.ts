@@ -10,6 +10,7 @@ export type CandidateResult = {
   voteShare: number;
   imageUrl?: string | null;
   isWinner: boolean;
+  sourceRecordId?: string;
 };
 
 export type WardResult = {
@@ -21,8 +22,12 @@ export type WardResult = {
 
 export type DataSource = {
   name: string;
+  documentName?: string;
   url?: string;
+  urlOrPath?: string;
   accessedAt?: string;
+  extractedAt?: string;
+  pageNumber?: number;
   note?: string;
   confidence?: "official" | "cross-check" | "draft";
 };
@@ -31,6 +36,8 @@ export type ElectionResult = {
   electionYear: number;
   electionType: ElectionType;
   boundaryVersion: BoundaryVersion;
+  boundarySetCode: "MW-PARL-193" | "MW-PARL-229";
+  constituencyCode?: string;
   winner: CandidateResult;
   candidates: CandidateResult[];
   registeredVoters?: number;
@@ -40,6 +47,16 @@ export type ElectionResult = {
     wards: WardResult[];
   };
   sources?: DataSource[];
+  sourceRecordIds?: string[];
+};
+
+export type VoterRegistrationSnapshot = {
+  electionYear: number;
+  boundaryVersion: BoundaryVersion;
+  boundarySetCode: "MW-PARL-229";
+  constituencyCode: string;
+  registeredVoters: number;
+  sources: DataSource[];
 };
 
 export type MockConstituency = {
@@ -48,6 +65,8 @@ export type MockConstituency = {
   district: string;
   region: string;
   boundaryVersion: BoundaryVersion;
+  boundarySetCode: "MW-PARL-229";
+  constituencyCode?: string;
   wards: string[];
   coordinates: {
     lat: number;
@@ -55,64 +74,177 @@ export type MockConstituency = {
   };
   results: ElectionResult[];
   dominantPartyHistory: string[];
+  voterRegistration2025?: VoterRegistrationSnapshot;
+  sources?: DataSource[];
 };
 
-const mockSource = (year: number): DataSource => ({
-  name: "MVP mock data",
-  accessedAt: "2026-06-13",
-  note: `Draft ${year} constituency-level record shaped for UI development.`,
-  confidence: "draft",
-});
+type SourceBackedCandidate = {
+  id: string;
+  name: string;
+  party: string;
+  votes: number;
+  share: number;
+  elected?: boolean;
+};
 
-const candidate = (
-  candidateId: string,
-  name: string,
-  party: string,
-  votes: number,
-  voteShare: number,
-  isWinner = false,
-): CandidateResult => ({
-  candidateId,
+const civicDataRepo = "C:/Users/manfr/Code/server-projects/malawi-civic-data";
+
+const partyAbbr = (party: string): string => {
+  if (party === "INDEPENDENT" || party === "IND") return "IND";
+  if (party.startsWith("IND ")) return "IND";
+
+  return party.toUpperCase();
+};
+
+const candidate = ({
+  id,
   name,
   party,
   votes,
-  voteShare,
+  share,
+  elected = false,
+}: SourceBackedCandidate): CandidateResult => ({
+  candidateId: id,
+  name,
+  party: partyAbbr(party),
+  votes,
+  voteShare: share,
   imageUrl: null,
-  isWinner,
+  isWinner: elected,
+  sourceRecordId: id,
+});
+
+const source = (
+  documentName: string,
+  urlOrPath: string,
+  extractedAt: string,
+  pageNumber?: number,
+): DataSource => ({
+  name: "Malawi civic data repository",
+  documentName,
+  urlOrPath,
+  extractedAt,
+  pageNumber,
+  confidence: "official",
+  note: `Extracted from ${civicDataRepo}`,
+});
+
+const parliamentarySource = (year: number, pageNumber: number): DataSource => {
+  if (year === 1999) {
+    return source(
+      "PPE-RESULTS-1999.pdf",
+      "raw/pdfs/mec/1999-general/PPE-RESULTS-1999.pdf",
+      "2026-06-08T07:16:54+00:00",
+      pageNumber,
+    );
+  }
+
+  if (year === 2004) {
+    return source(
+      "PARLIAMENTARY-SUMMARY-RESULTS-FOR-2004-ELECTIONS.pdf",
+      "raw/pdfs/mec/2004-general/PARLIAMENTARY-SUMMARY-RESULTS-FOR-2004-ELECTIONS.pdf",
+      "2026-06-05T09:29:54+00:00",
+      pageNumber,
+    );
+  }
+
+  if (year === 2009) {
+    return source(
+      "Parliamentary-Results-@29May09.pdf",
+      "raw/pdfs/mec/2009-general/Parliamentary-Results-@29May09.pdf",
+      "2026-06-08T08:35:57+00:00",
+      pageNumber,
+    );
+  }
+
+  if (year === 2014) {
+    return source(
+      "Parliament-results.pdf",
+      "raw/pdfs/mec/2014-tripartite/Parliament-results.pdf",
+      "2026-06-08T13:11:59+00:00",
+      pageNumber,
+    );
+  }
+
+  return source(
+    "2019-Parliamentary-Results-By-Polling-Station.pdf",
+    "raw/pdfs/mec/2019-tripartite/2019-Parliamentary-Results-By-Polling-Station.pdf",
+    "2026-06-09T03:10:22+00:00",
+    pageNumber,
+  );
+};
+
+const voterRegistrationSource = (pageNumber: number): DataSource => ({
+  ...source(
+    "FINAL-2025-GENERAL-ELECTION-VOTER-REGISTRATION-STATISTICS-BY-CONSTITUENCY.pdf",
+    "raw/pdfs/mec/2025-general/FINAL-2025-GENERAL-ELECTION-VOTER-REGISTRATION-STATISTICS-BY-CONSTITUENCY.pdf",
+    "2026-06-09T12:09:48+00:00",
+    pageNumber,
+  ),
+  url: "https://mec.org.mw/wp-content/uploads/2025/07/FINAL-2025-GENERAL-ELECTION-VOTER-REGISTRATION-STATISTICS-BY-CONSTITUENCY.pdf",
 });
 
 const result = (
   electionYear: number,
-  electionType: ElectionType,
-  boundaryVersion: BoundaryVersion,
-  candidates: CandidateResult[],
-  extras: Pick<
-    ElectionResult,
-    "registeredVoters" | "totalValidVotes" | "spoiltVotes" | "localGovernment"
-  > = {},
+  constituencyCode: string,
+  candidates: SourceBackedCandidate[],
+  totals: {
+    registeredVoters?: number;
+    totalValidVotes: number;
+    spoiltVotes: number;
+    pageNumber: number;
+    localGovernment?: ElectionResult["localGovernment"];
+  },
 ): ElectionResult => {
-  const winner = candidates.find((entry) => entry.isWinner) ?? candidates[0];
+  const candidateResults = candidates.map(candidate);
+  const winner =
+    candidateResults.find((entry) => entry.isWinner) ?? candidateResults[0];
 
   return {
     electionYear,
-    electionType,
-    boundaryVersion,
+    electionType: electionYear >= 2014 ? "tripartite" : "general",
+    boundaryVersion: "pre-2022",
+    boundarySetCode: "MW-PARL-193",
+    constituencyCode,
     winner,
-    candidates,
-    sources: [mockSource(electionYear)],
-    ...extras,
+    candidates: candidateResults,
+    registeredVoters: totals.registeredVoters,
+    totalValidVotes: totals.totalValidVotes,
+    spoiltVotes: totals.spoiltVotes,
+    localGovernment: totals.localGovernment,
+    sources: [parliamentarySource(electionYear, totals.pageNumber)],
+    sourceRecordIds: candidateResults.map((entry) => entry.candidateId),
   };
 };
 
 const ward = (
   wardId: string,
   wardName: string,
-  candidates: CandidateResult[],
-): WardResult => ({
-  wardId,
-  wardName,
-  winner: candidates.find((entry) => entry.isWinner) ?? candidates[0],
-  candidates,
+  pageNumber: number,
+  candidates: SourceBackedCandidate[],
+): WardResult => {
+  const candidateResults = candidates.map(candidate);
+
+  return {
+    wardId,
+    wardName,
+    winner:
+      candidateResults.find((entry) => entry.isWinner) ?? candidateResults[0],
+    candidates: candidateResults,
+  };
+};
+
+const registration2025 = (
+  constituencyCode: string,
+  registeredVoters: number,
+  pageNumber: number,
+): VoterRegistrationSnapshot => ({
+  electionYear: 2025,
+  boundaryVersion: "2022",
+  boundarySetCode: "MW-PARL-229",
+  constituencyCode,
+  registeredVoters,
+  sources: [voterRegistrationSource(pageNumber)],
 });
 
 export const MOCK_CONSTITUENCIES: MockConstituency[] = [
@@ -122,98 +254,213 @@ export const MOCK_CONSTITUENCIES: MockConstituency[] = [
     district: "Lilongwe",
     region: "Central Region",
     boundaryVersion: "2022",
-    wards: ["Msinja", "Chiseka", "Mkwinda"],
+    boundarySetCode: "MW-PARL-229",
+    constituencyCode: "101",
+    wards: ["Bunda", "Katope"],
     coordinates: {
       lat: -13.843,
       lng: 33.564,
     },
-    dominantPartyHistory: ["MCP", "MCP", "MCP", "MCP", "MCP"],
+    dominantPartyHistory: ["MCP", "MCP", "MCP", "MCP", "DPP"],
+    voterRegistration2025: registration2025("101", 36273, 5),
+    sources: [
+      source(
+        "MEC ArcGIS Constituencies layer",
+        "data/geo/constituencies.geojson",
+        "2026-06-04T13:17:14+00:00",
+      ),
+    ],
     results: [
       result(
-        2009,
-        "general",
-        "pre-2022",
+        1999,
+        "089",
         [
-          candidate(
-            "lm-north-2009-mcp",
-            "Grace Chimbalanga",
-            "MCP",
-            18640,
-            54.2,
-            true,
-          ),
-          candidate("lm-north-2009-dpp", "Peter Mbewe", "DPP", 11210, 32.6),
-          candidate("lm-north-2009-ind", "Lyness Banda", "IND", 4540, 13.2),
+          {
+            id: "1999-general:parliamentary:089:p49:l4",
+            name: "B.S.B. Kutsaira",
+            party: "MCP",
+            votes: 21237,
+            share: 84.82,
+            elected: true,
+          },
+          {
+            id: "1999-general:parliamentary:089:p49:l3",
+            name: "K.T. Chidamkana",
+            party: "UDF",
+            votes: 3802,
+            share: 15.18,
+          },
         ],
         {
-          registeredVoters: 58400,
-          totalValidVotes: 34390,
-          spoiltVotes: 612,
+          registeredVoters: 27212,
+          totalValidVotes: 25039,
+          spoiltVotes: 1292,
+          pageNumber: 49,
+        },
+      ),
+      result(
+        2004,
+        "089",
+        [
+          {
+            id: "2004-general:parliamentary:089:p54:l22",
+            name: "Bintony Savings Beinati Kutsaira",
+            party: "MCP",
+            votes: 15700,
+            share: 86.43,
+            elected: true,
+          },
+          {
+            id: "2004-general:parliamentary:089:p54:l23",
+            name: "Ezra Sandaramu Mzingwa",
+            party: "UDF",
+            votes: 1888,
+            share: 10.39,
+          },
+          {
+            id: "2004-general:parliamentary:089:p54:l21",
+            name: "Leftenos Omigo Chigamula",
+            party: "NCD",
+            votes: 577,
+            share: 3.18,
+          },
+        ],
+        {
+          registeredVoters: 40037,
+          totalValidVotes: 18165,
+          spoiltVotes: 1113,
+          pageNumber: 54,
+        },
+      ),
+      result(
+        2009,
+        "089",
+        [
+          {
+            id: "2009-general:parliamentary:089:p37:r30",
+            name: "Chalera Peter Stanley Patisi",
+            party: "MCP",
+            votes: 12839,
+            share: 48.25,
+            elected: true,
+          },
+          {
+            id: "2009-general:parliamentary:089:p37:r31",
+            name: "Kutsaira Bintony Savings B",
+            party: "DPP",
+            votes: 12235,
+            share: 45.98,
+          },
+          {
+            id: "2009-general:parliamentary:089:p37:r32",
+            name: "Sitambo Madalo",
+            party: "UDF",
+            votes: 1537,
+            share: 5.78,
+          },
+        ],
+        {
+          registeredVoters: 40318,
+          totalValidVotes: 26611,
+          spoiltVotes: 973,
+          pageNumber: 37,
         },
       ),
       result(
         2014,
-        "tripartite",
-        "pre-2022",
+        "089",
         [
-          candidate(
-            "lm-north-2014-mcp",
-            "Grace Chimbalanga",
-            "MCP",
-            23110,
-            57.8,
-            true,
-          ),
-          candidate("lm-north-2014-dpp", "Daniel Chiwanda", "DPP", 10940, 27.4),
-          candidate("lm-north-2014-pp", "Alinafe Phiri", "PP", 5920, 14.8),
+          {
+            id: "2014-tripartite:parliamentary:089:p27:r32",
+            name: "Patisi Stanley Peter Chalera",
+            party: "MCP",
+            votes: 10030,
+            share: 35.52,
+            elected: true,
+          },
+          {
+            id: "2014-tripartite:parliamentary:089:p27:r37",
+            name: "Dorothy Chrissie Sandikonda Mazengera",
+            party: "IND",
+            votes: 4892,
+            share: 17.32,
+          },
+          {
+            id: "2014-tripartite:parliamentary:089:p27:r33",
+            name: "Emma Alinafe Chamveka",
+            party: "DPP",
+            votes: 4006,
+            share: 14.19,
+          },
+          {
+            id: "2014-tripartite:parliamentary:089:p27:r36",
+            name: "Edgar Chipalanjira",
+            party: "PP",
+            votes: 3846,
+            share: 13.62,
+          },
+          {
+            id: "2014-tripartite:parliamentary:089:p27:r34",
+            name: "Paul Simbakale Chaphedwa",
+            party: "NASAF",
+            votes: 2535,
+            share: 8.98,
+          },
         ],
         {
-          registeredVoters: 62400,
-          totalValidVotes: 39970,
-          spoiltVotes: 744,
+          registeredVoters: 47094,
+          totalValidVotes: 28237,
+          spoiltVotes: 429,
+          pageNumber: 27,
           localGovernment: {
             wards: [
-              ward("msinja-2014", "Msinja Ward", [
-                candidate(
-                  "msinja-2014-mcp",
-                  "Rhoda Kachale",
-                  "MCP",
-                  5220,
-                  61.1,
-                  true,
-                ),
-                candidate(
-                  "msinja-2014-dpp",
-                  "Moses Kamanga",
-                  "DPP",
-                  2140,
-                  25.1,
-                ),
-                candidate("msinja-2014-pp", "Edda Mvula", "PP", 1180, 13.8),
+              ward("189", "Bunda", 45, [
+                {
+                  id: "2014-tripartite:local-government:189:p45:l32",
+                  name: "Luciano Augustino Manyika Botoman",
+                  party: "MCP",
+                  votes: 4894,
+                  share: 45.62,
+                  elected: true,
+                },
+                {
+                  id: "2014-tripartite:local-government:189:p45:l35",
+                  name: "John Wiscot Majamanda",
+                  party: "DPP",
+                  votes: 3043,
+                  share: 28.37,
+                },
+                {
+                  id: "2014-tripartite:local-government:189:p45:l33",
+                  name: "Damison Greshan Butawo",
+                  party: "PP",
+                  votes: 1269,
+                  share: 11.83,
+                },
               ]),
-              ward("chiseka-2014", "Chiseka Ward", [
-                candidate(
-                  "chiseka-2014-mcp",
-                  "Benson Jere",
-                  "MCP",
-                  4820,
-                  55.9,
-                  true,
-                ),
-                candidate(
-                  "chiseka-2014-dpp",
-                  "Mercy Chande",
-                  "DPP",
-                  2510,
-                  29.1,
-                ),
-                candidate(
-                  "chiseka-2014-ind",
-                  "Austin Kaliyati",
-                  "IND",
-                  1290,
-                  15,
-                ),
+              ward("190", "Katope", 45, [
+                {
+                  id: "2014-tripartite:local-government:190:p45:l46",
+                  name: "Moses F. Chidzungu Gama",
+                  party: "MCP",
+                  votes: 8631,
+                  share: 56.4,
+                  elected: true,
+                },
+                {
+                  id: "2014-tripartite:local-government:190:p45:l50",
+                  name: "Elida Unyolo",
+                  party: "DPP",
+                  votes: 1934,
+                  share: 12.64,
+                },
+                {
+                  id: "2014-tripartite:local-government:190:p45:l48",
+                  name: "William Kunkeyani Njolo",
+                  party: "IND",
+                  votes: 1705,
+                  share: 11.14,
+                },
               ]),
             ],
           },
@@ -221,144 +468,49 @@ export const MOCK_CONSTITUENCIES: MockConstituency[] = [
       ),
       result(
         2019,
-        "tripartite",
-        "pre-2022",
+        "089",
         [
-          candidate(
-            "lm-north-2019-mcp",
-            "Tadala Chirwa",
-            "MCP",
-            28340,
-            63.5,
-            true,
-          ),
-          candidate("lm-north-2019-dpp", "Daniel Chiwanda", "DPP", 9540, 21.4),
-          candidate("lm-north-2019-utm", "Madalitso Jamu", "UTM", 6740, 15.1),
+          {
+            id: "2019-tripartite:parliamentary:089:r615",
+            name: "Bintony Kutsaira",
+            party: "DPP",
+            votes: 10677,
+            share: 38.68,
+            elected: true,
+          },
+          {
+            id: "2019-tripartite:parliamentary:089:r619",
+            name: "Prof Vanwyk Khobidi Mbubzi",
+            party: "IND",
+            votes: 8987,
+            share: 32.55,
+          },
+          {
+            id: "2019-tripartite:parliamentary:089:r618",
+            name: "Peter Stanley Patisi Chalera",
+            party: "MCP",
+            votes: 6739,
+            share: 24.41,
+          },
+          {
+            id: "2019-tripartite:parliamentary:089:r616",
+            name: "Dorothy Mazengera",
+            party: "UTM",
+            votes: 716,
+            share: 2.59,
+          },
+          {
+            id: "2019-tripartite:parliamentary:089:r617",
+            name: "Madalo Morgen Stambo",
+            party: "UDF",
+            votes: 487,
+            share: 1.76,
+          },
         ],
         {
-          registeredVoters: 70120,
-          totalValidVotes: 44620,
-          spoiltVotes: 830,
-          localGovernment: {
-            wards: [
-              ward("msinja-2019", "Msinja Ward", [
-                candidate(
-                  "msinja-2019-mcp",
-                  "Rhoda Kachale",
-                  "MCP",
-                  6410,
-                  66.8,
-                  true,
-                ),
-                candidate(
-                  "msinja-2019-utm",
-                  "Tiwonge Mwale",
-                  "UTM",
-                  1780,
-                  18.5,
-                ),
-                candidate(
-                  "msinja-2019-dpp",
-                  "Moses Kamanga",
-                  "DPP",
-                  1410,
-                  14.7,
-                ),
-              ]),
-              ward("mkwinda-2019", "Mkwinda Ward", [
-                candidate(
-                  "mkwinda-2019-mcp",
-                  "Evance Banda",
-                  "MCP",
-                  5890,
-                  60.7,
-                  true,
-                ),
-                candidate(
-                  "mkwinda-2019-dpp",
-                  "Agnes Chapola",
-                  "DPP",
-                  2360,
-                  24.3,
-                ),
-                candidate("mkwinda-2019-utm", "Foster Jiya", "UTM", 1450, 15),
-              ]),
-            ],
-          },
-        },
-      ),
-      result(
-        2025,
-        "tripartite",
-        "2022",
-        [
-          candidate(
-            "lm-north-2025-mcp",
-            "Tadala Chirwa",
-            "MCP",
-            32180,
-            59.6,
-            true,
-          ),
-          candidate("lm-north-2025-dpp", "Mary Mithi", "DPP", 13110, 24.3),
-          candidate("lm-north-2025-utm", "Madalitso Jamu", "UTM", 8690, 16.1),
-        ],
-        {
-          registeredVoters: 81200,
-          totalValidVotes: 53980,
-          spoiltVotes: 902,
-          localGovernment: {
-            wards: [
-              ward("msinja-2025", "Msinja Ward", [
-                candidate(
-                  "msinja-2025-mcp",
-                  "Rhoda Kachale",
-                  "MCP",
-                  7010,
-                  62.4,
-                  true,
-                ),
-                candidate(
-                  "msinja-2025-dpp",
-                  "Dorothy Mkandawire",
-                  "DPP",
-                  2580,
-                  23,
-                ),
-                candidate(
-                  "msinja-2025-utm",
-                  "Tiwonge Mwale",
-                  "UTM",
-                  1640,
-                  14.6,
-                ),
-              ]),
-              ward("chiseka-2025", "Chiseka Ward", [
-                candidate(
-                  "chiseka-2025-mcp",
-                  "Benson Jere",
-                  "MCP",
-                  6260,
-                  57.8,
-                  true,
-                ),
-                candidate(
-                  "chiseka-2025-dpp",
-                  "Mercy Chande",
-                  "DPP",
-                  3020,
-                  27.9,
-                ),
-                candidate(
-                  "chiseka-2025-ind",
-                  "Austin Kaliyati",
-                  "IND",
-                  1550,
-                  14.3,
-                ),
-              ]),
-            ],
-          },
+          totalValidVotes: 27606,
+          spoiltVotes: 611,
+          pageNumber: 645,
         },
       ),
     ],
@@ -369,239 +521,117 @@ export const MOCK_CONSTITUENCIES: MockConstituency[] = [
     district: "Blantyre",
     region: "Southern Region",
     boundaryVersion: "2022",
-    wards: ["Nkolokoti", "Machinjiri", "Soche"],
+    boundarySetCode: "MW-PARL-229",
+    constituencyCode: "174",
+    wards: ["Mpemba", "Soche"],
     coordinates: {
       lat: -15.835,
       lng: 35.024,
     },
-    dominantPartyHistory: ["UDF", "DPP", "DPP", "MCP", "DPP"],
+    dominantPartyHistory: ["DPP"],
+    voterRegistration2025: registration2025("174", 26772, 8),
+    sources: [
+      source(
+        "MEC ArcGIS Constituencies layer",
+        "data/geo/constituencies.geojson",
+        "2026-06-04T13:17:14+00:00",
+      ),
+    ],
     results: [
       result(
-        2009,
-        "general",
-        "pre-2022",
-        [
-          candidate(
-            "bsw-2009-dpp",
-            "Vincent Nthenda",
-            "DPP",
-            16450,
-            48.9,
-            true,
-          ),
-          candidate("bsw-2009-udf", "Harriet Mussa", "UDF", 12120, 36),
-          candidate("bsw-2009-mcp", "James Kachere", "MCP", 5080, 15.1),
-        ],
-        {
-          registeredVoters: 55200,
-          totalValidVotes: 33650,
-          spoiltVotes: 690,
-        },
-      ),
-      result(
-        2014,
-        "tripartite",
-        "pre-2022",
-        [
-          candidate(
-            "bsw-2014-dpp",
-            "Vincent Nthenda",
-            "DPP",
-            18120,
-            43.7,
-            true,
-          ),
-          candidate("bsw-2014-mcp", "James Kachere", "MCP", 13710, 33.1),
-          candidate("bsw-2014-udf", "Harriet Mussa", "UDF", 9620, 23.2),
-        ],
-        {
-          registeredVoters: 64200,
-          totalValidVotes: 41450,
-          spoiltVotes: 810,
-          localGovernment: {
-            wards: [
-              ward("nkolokoti-2014", "Nkolokoti Ward", [
-                candidate(
-                  "nkolokoti-2014-dpp",
-                  "Blessings Lungu",
-                  "DPP",
-                  4280,
-                  45.2,
-                  true,
-                ),
-                candidate(
-                  "nkolokoti-2014-mcp",
-                  "Loveness Ngoma",
-                  "MCP",
-                  3170,
-                  33.5,
-                ),
-                candidate(
-                  "nkolokoti-2014-udf",
-                  "George Selemani",
-                  "UDF",
-                  2010,
-                  21.3,
-                ),
-              ]),
-              ward("machinjiri-2014", "Machinjiri Ward", [
-                candidate(
-                  "machinjiri-2014-udf",
-                  "Chifundo Osman",
-                  "UDF",
-                  3760,
-                  39.5,
-                  true,
-                ),
-                candidate(
-                  "machinjiri-2014-dpp",
-                  "Yamikani Matola",
-                  "DPP",
-                  3490,
-                  36.7,
-                ),
-                candidate(
-                  "machinjiri-2014-mcp",
-                  "Alice Jumbe",
-                  "MCP",
-                  2260,
-                  23.8,
-                ),
-              ]),
-            ],
-          },
-        },
-      ),
-      result(
         2019,
-        "tripartite",
-        "pre-2022",
+        "148",
         [
-          candidate("bsw-2019-mcp", "James Kachere", "MCP", 20680, 45.1, true),
-          candidate("bsw-2019-dpp", "Vincent Nthenda", "DPP", 19220, 41.9),
-          candidate("bsw-2019-utm", "Rita Kambalame", "UTM", 5960, 13),
-        ],
-        {
-          registeredVoters: 72300,
-          totalValidVotes: 45860,
-          spoiltVotes: 940,
-          localGovernment: {
-            wards: [
-              ward("nkolokoti-2019", "Nkolokoti Ward", [
-                candidate(
-                  "nkolokoti-2019-mcp",
-                  "Loveness Ngoma",
-                  "MCP",
-                  4930,
-                  47.1,
-                  true,
-                ),
-                candidate(
-                  "nkolokoti-2019-dpp",
-                  "Blessings Lungu",
-                  "DPP",
-                  4120,
-                  39.4,
-                ),
-                candidate(
-                  "nkolokoti-2019-utm",
-                  "Theresa Luwani",
-                  "UTM",
-                  1410,
-                  13.5,
-                ),
-              ]),
-              ward("soche-2019", "Soche Ward", [
-                candidate(
-                  "soche-2019-dpp",
-                  "Kingsley Ganiza",
-                  "DPP",
-                  4470,
-                  43.8,
-                  true,
-                ),
-                candidate("soche-2019-mcp", "Esther Khonje", "MCP", 4250, 41.6),
-                candidate(
-                  "soche-2019-utm",
-                  "Rita Kambalame",
-                  "UTM",
-                  1490,
-                  14.6,
-                ),
-              ]),
-            ],
+          {
+            id: "2019-tripartite:parliamentary:148:r1083",
+            name: "Kennedy Pemba Kachingwe",
+            party: "DPP",
+            votes: 9388,
+            share: 42.83,
+            elected: true,
           },
-        },
-      ),
-      result(
-        2025,
-        "tripartite",
-        "2022",
-        [
-          candidate(
-            "bsw-2025-dpp",
-            "Memory Chaponda",
-            "DPP",
-            24720,
-            46.4,
-            true,
-          ),
-          candidate("bsw-2025-mcp", "James Kachere", "MCP", 22280, 41.8),
-          candidate("bsw-2025-utm", "Rita Kambalame", "UTM", 6280, 11.8),
+          {
+            id: "2019-tripartite:parliamentary:148:r1081",
+            name: "Elliot Mankhamba-Phiri",
+            party: "IND",
+            votes: 5899,
+            share: 26.91,
+          },
+          {
+            id: "2019-tripartite:parliamentary:148:r1079",
+            name: "Bartholomew Henderson",
+            party: "IND",
+            votes: 3475,
+            share: 15.85,
+          },
+          {
+            id: "2019-tripartite:parliamentary:148:r1085",
+            name: "Richard Tedwillie Makondi",
+            party: "UTM",
+            votes: 2149,
+            share: 9.8,
+          },
+          {
+            id: "2019-tripartite:parliamentary:148:r1082",
+            name: "Flony Maliro-Magombo",
+            party: "MCP",
+            votes: 666,
+            share: 3.04,
+          },
         ],
         {
-          registeredVoters: 81100,
-          totalValidVotes: 53280,
-          spoiltVotes: 1010,
+          totalValidVotes: 21919,
+          spoiltVotes: 700,
+          pageNumber: 1049,
           localGovernment: {
             wards: [
-              ward("nkolokoti-2025", "Nkolokoti Ward", [
-                candidate(
-                  "nkolokoti-2025-dpp",
-                  "Blessings Lungu",
-                  "DPP",
-                  5220,
-                  45.9,
-                  true,
-                ),
-                candidate(
-                  "nkolokoti-2025-mcp",
-                  "Loveness Ngoma",
-                  "MCP",
-                  4890,
-                  43,
-                ),
-                candidate(
-                  "nkolokoti-2025-utm",
-                  "Theresa Luwani",
-                  "UTM",
-                  1260,
-                  11.1,
-                ),
+              ward("352", "Mpemba", 83, [
+                {
+                  id: "2014-tripartite:local-government:352:p83:l31",
+                  name: "Hector Kamiza",
+                  party: "DPP",
+                  votes: 6393,
+                  share: 59.36,
+                  elected: true,
+                },
+                {
+                  id: "2014-tripartite:local-government:352:p83:l33",
+                  name: "James Shushy Zulu",
+                  party: "IND",
+                  votes: 1951,
+                  share: 18.12,
+                },
+                {
+                  id: "2014-tripartite:local-government:352:p83:l30",
+                  name: "Rexford Chisema",
+                  party: "PP",
+                  votes: 858,
+                  share: 7.97,
+                },
               ]),
-              ward("machinjiri-2025", "Machinjiri Ward", [
-                candidate(
-                  "machinjiri-2025-dpp",
-                  "Yamikani Matola",
-                  "DPP",
-                  5010,
-                  44.2,
-                  true,
-                ),
-                candidate(
-                  "machinjiri-2025-mcp",
-                  "Alice Jumbe",
-                  "MCP",
-                  4630,
-                  40.8,
-                ),
-                candidate(
-                  "machinjiri-2025-udf",
-                  "Chifundo Osman",
-                  "UDF",
-                  1700,
-                  15,
-                ),
+              ward("353", "Soche", 83, [
+                {
+                  id: "2014-tripartite:local-government:353:p83:l43",
+                  name: "Jeremiah Jumbe",
+                  party: "IND",
+                  votes: 3779,
+                  share: 27.92,
+                  elected: true,
+                },
+                {
+                  id: "2014-tripartite:local-government:353:p83:l48",
+                  name: "Charles Saidi",
+                  party: "DPP",
+                  votes: 2608,
+                  share: 19.27,
+                },
+                {
+                  id: "2014-tripartite:local-government:353:p83:l44",
+                  name: "Kettie Minikwa Mkandawire",
+                  party: "IND",
+                  votes: 2340,
+                  share: 17.29,
+                },
               ]),
             ],
           },
@@ -615,91 +645,207 @@ export const MOCK_CONSTITUENCIES: MockConstituency[] = [
     district: "Mzimba",
     region: "Northern Region",
     boundaryVersion: "2022",
-    wards: ["Ekwendeni", "Emfeni", "Kaphuta"],
+    boundarySetCode: "MW-PARL-229",
+    constituencyCode: "019",
+    wards: ["Njuyu", "Ekwendeni"],
     coordinates: {
       lat: -11.894,
       lng: 33.604,
     },
-    dominantPartyHistory: ["AFORD", "DPP", "PP", "UTM", "MCP"],
+    dominantPartyHistory: ["AFORD", "MGODE", "DPP", "IND", "MCP"],
+    voterRegistration2025: registration2025("019", 32996, 2),
+    sources: [
+      source(
+        "MEC ArcGIS Constituencies layer",
+        "data/geo/constituencies.geojson",
+        "2026-06-04T13:17:14+00:00",
+      ),
+    ],
     results: [
       result(
-        2009,
-        "general",
-        "pre-2022",
+        1999,
+        "024",
         [
-          candidate(
-            "mne-2009-aford",
-            "Yona Mzumara",
-            "AFORD",
-            13440,
-            42.7,
-            true,
-          ),
-          candidate("mne-2009-dpp", "Beatrice Chirwa", "DPP", 11290, 35.9),
-          candidate("mne-2009-mcp", "John Simwaka", "MCP", 6740, 21.4),
+          {
+            id: "1999-general:parliamentary:024:p14:l3",
+            name: "B.H. Kawonga",
+            party: "AFORD",
+            votes: 7259,
+            share: 61.32,
+            elected: true,
+          },
+          {
+            id: "1999-general:parliamentary:024:p14:l4",
+            name: "J.J. Lungu",
+            party: "MCP",
+            votes: 3459,
+            share: 29.22,
+          },
+          {
+            id: "1999-general:parliamentary:024:p14:l5",
+            name: "S.P. Mazunda",
+            party: "UDF",
+            votes: 757,
+            share: 6.39,
+          },
+          {
+            id: "1999-general:parliamentary:024:p14:l6",
+            name: "N. Chavula",
+            party: "MDP",
+            votes: 363,
+            share: 3.07,
+          },
         ],
         {
-          registeredVoters: 48900,
-          totalValidVotes: 31470,
-          spoiltVotes: 520,
+          registeredVoters: 25358,
+          totalValidVotes: 11838,
+          spoiltVotes: 223,
+          pageNumber: 14,
+        },
+      ),
+      result(
+        2009,
+        "024",
+        [
+          {
+            id: "2009-general:parliamentary:024:p11:r21",
+            name: "Hara Gotani Catherine",
+            party: "DPP",
+            votes: 16615,
+            share: 64.71,
+            elected: true,
+          },
+          {
+            id: "2009-general:parliamentary:024:p11:r17",
+            name: "Chavula Serman Wadilika",
+            party: "IND",
+            votes: 3935,
+            share: 15.33,
+          },
+          {
+            id: "2009-general:parliamentary:024:p11:r25",
+            name: "Mhone Denis Joshua",
+            party: "IND",
+            votes: 2641,
+            share: 10.29,
+          },
+          {
+            id: "2009-general:parliamentary:024:p11:r23",
+            name: "Mazunda Victoria Martha",
+            party: "UDF",
+            votes: 691,
+            share: 2.69,
+          },
+          {
+            id: "2009-general:parliamentary:024:p11:r22",
+            name: "Kaunda James Chatonda Patrick",
+            party: "MCP",
+            votes: 467,
+            share: 1.82,
+          },
+        ],
+        {
+          registeredVoters: 32487,
+          totalValidVotes: 25676,
+          spoiltVotes: 588,
+          pageNumber: 11,
         },
       ),
       result(
         2014,
-        "tripartite",
-        "pre-2022",
+        "024",
         [
-          candidate("mne-2014-pp", "Lillian Nyirenda", "PP", 15180, 39.4, true),
-          candidate("mne-2014-dpp", "Beatrice Chirwa", "DPP", 12340, 32),
-          candidate("mne-2014-aford", "Yona Mzumara", "AFORD", 11030, 28.6),
+          {
+            id: "2014-tripartite:parliamentary:024:p7:r46",
+            name: "Olipa Myaba Chiluba",
+            party: "IND",
+            votes: 15969,
+            share: 48.69,
+            elected: true,
+          },
+          {
+            id: "2014-tripartite:parliamentary:024:p7:r48",
+            name: "Catherine Gotani Hara",
+            party: "PP",
+            votes: 11836,
+            share: 36.09,
+          },
+          {
+            id: "2014-tripartite:parliamentary:024:p8:r5",
+            name: "Edgar Tembo",
+            party: "UP",
+            votes: 1320,
+            share: 4.02,
+          },
+          {
+            id: "2014-tripartite:parliamentary:024:p8:r3",
+            name: "Revival Baxter Mazunda",
+            party: "DPP",
+            votes: 953,
+            share: 2.91,
+          },
+          {
+            id: "2014-tripartite:parliamentary:024:p8:r1",
+            name: "James Chatonda Kaunda",
+            party: "MCP",
+            votes: 746,
+            share: 2.27,
+          },
         ],
         {
-          registeredVoters: 57300,
-          totalValidVotes: 38550,
-          spoiltVotes: 680,
+          registeredVoters: 41611,
+          totalValidVotes: 32798,
+          spoiltVotes: 133,
+          pageNumber: 7,
           localGovernment: {
             wards: [
-              ward("ekwendeni-2014", "Ekwendeni Ward", [
-                candidate(
-                  "ekwendeni-2014-pp",
-                  "Grace Nyasulu",
-                  "PP",
-                  3710,
-                  38.8,
-                  true,
-                ),
-                candidate(
-                  "ekwendeni-2014-aford",
-                  "Robert Mkandawire",
-                  "AFORD",
-                  3110,
-                  32.5,
-                ),
-                candidate(
-                  "ekwendeni-2014-dpp",
-                  "Memory Phiri",
-                  "DPP",
-                  2740,
-                  28.7,
-                ),
+              ward("060", "Njuyu", 15, [
+                {
+                  id: "2014-tripartite:local-government:060:p15:l23",
+                  name: "Alick Lungu",
+                  party: "PP",
+                  votes: 3903,
+                  share: 42.76,
+                  elected: true,
+                },
+                {
+                  id: "2014-tripartite:local-government:060:p15:l21",
+                  name: "Edward Jacob Kaunda",
+                  party: "IND",
+                  votes: 2335,
+                  share: 25.58,
+                },
+                {
+                  id: "2014-tripartite:local-government:060:p15:l27",
+                  name: "Sinya James Yiwombe",
+                  party: "DPP",
+                  votes: 928,
+                  share: 10.17,
+                },
               ]),
-              ward("emfeni-2014", "Emfeni Ward", [
-                candidate(
-                  "emfeni-2014-aford",
-                  "Sunganani Mwafulirwa",
-                  "AFORD",
-                  3380,
-                  36.6,
-                  true,
-                ),
-                candidate("emfeni-2014-pp", "Enala Banda", "PP", 3210, 34.7),
-                candidate(
-                  "emfeni-2014-dpp",
-                  "Willard Nyirenda",
-                  "DPP",
-                  2650,
-                  28.7,
-                ),
+              ward("061", "Ekwendeni", 15, [
+                {
+                  id: "2014-tripartite:local-government:061:p15:l37",
+                  name: "Medson Lungu",
+                  party: "PP",
+                  votes: 10849,
+                  share: 46.92,
+                  elected: true,
+                },
+                {
+                  id: "2014-tripartite:local-government:061:p15:l39",
+                  name: "Manfred Phiri",
+                  party: "MCP",
+                  votes: 3216,
+                  share: 13.91,
+                },
+                {
+                  id: "2014-tripartite:local-government:061:p15:l38",
+                  name: "Peter P.C. Mkandawire",
+                  party: "AFORD",
+                  votes: 2192,
+                  share: 9.48,
+                },
               ]),
             ],
           },
@@ -707,137 +853,49 @@ export const MOCK_CONSTITUENCIES: MockConstituency[] = [
       ),
       result(
         2019,
-        "tripartite",
-        "pre-2022",
+        "024",
         [
-          candidate(
-            "mne-2019-utm",
-            "Patrick Kanyika",
-            "UTM",
-            17660,
-            43.6,
-            true,
-          ),
-          candidate("mne-2019-mcp", "John Simwaka", "MCP", 13540, 33.4),
-          candidate("mne-2019-dpp", "Beatrice Chirwa", "DPP", 9310, 23),
+          {
+            id: "2019-tripartite:parliamentary:024:r150",
+            name: "Catherine Gotani Hara",
+            party: "MCP",
+            votes: 9529,
+            share: 32.18,
+            elected: true,
+          },
+          {
+            id: "2019-tripartite:parliamentary:024:r151",
+            name: "Edgar Tembo",
+            party: "DPP",
+            votes: 8101,
+            share: 27.36,
+          },
+          {
+            id: "2019-tripartite:parliamentary:024:r156",
+            name: "Olipa Myaba Chiluba",
+            party: "UTM",
+            votes: 5688,
+            share: 19.21,
+          },
+          {
+            id: "2019-tripartite:parliamentary:024:r153",
+            name: "Kamuzu Walter Chibambo",
+            party: "PETRA",
+            votes: 5320,
+            share: 17.97,
+          },
+          {
+            id: "2019-tripartite:parliamentary:024:r154",
+            name: "Kelvin Inkosana Sato",
+            party: "IND",
+            votes: 488,
+            share: 1.65,
+          },
         ],
         {
-          registeredVoters: 65400,
-          totalValidVotes: 40510,
-          spoiltVotes: 730,
-          localGovernment: {
-            wards: [
-              ward("ekwendeni-2019", "Ekwendeni Ward", [
-                candidate(
-                  "ekwendeni-2019-utm",
-                  "Violet Kanyika",
-                  "UTM",
-                  4260,
-                  42.4,
-                  true,
-                ),
-                candidate(
-                  "ekwendeni-2019-mcp",
-                  "Grace Nyasulu",
-                  "MCP",
-                  3620,
-                  36,
-                ),
-                candidate(
-                  "ekwendeni-2019-dpp",
-                  "Memory Phiri",
-                  "DPP",
-                  2170,
-                  21.6,
-                ),
-              ]),
-              ward("kaphuta-2019", "Kaphuta Ward", [
-                candidate(
-                  "kaphuta-2019-mcp",
-                  "Ellen Jere",
-                  "MCP",
-                  3910,
-                  39.8,
-                  true,
-                ),
-                candidate(
-                  "kaphuta-2019-utm",
-                  "Joseph Mvula",
-                  "UTM",
-                  3820,
-                  38.9,
-                ),
-                candidate(
-                  "kaphuta-2019-aford",
-                  "Wiza Nyasulu",
-                  "AFORD",
-                  2090,
-                  21.3,
-                ),
-              ]),
-            ],
-          },
-        },
-      ),
-      result(
-        2025,
-        "tripartite",
-        "2022",
-        [
-          candidate("mne-2025-mcp", "John Simwaka", "MCP", 19820, 42.5, true),
-          candidate("mne-2025-utm", "Patrick Kanyika", "UTM", 15870, 34),
-          candidate("mne-2025-aford", "Tiwonge Mzumara", "AFORD", 10960, 23.5),
-        ],
-        {
-          registeredVoters: 72100,
-          totalValidVotes: 46650,
-          spoiltVotes: 790,
-          localGovernment: {
-            wards: [
-              ward("ekwendeni-2025", "Ekwendeni Ward", [
-                candidate(
-                  "ekwendeni-2025-mcp",
-                  "Grace Nyasulu",
-                  "MCP",
-                  4380,
-                  42.2,
-                  true,
-                ),
-                candidate(
-                  "ekwendeni-2025-utm",
-                  "Violet Kanyika",
-                  "UTM",
-                  3740,
-                  36,
-                ),
-                candidate(
-                  "ekwendeni-2025-aford",
-                  "Robert Mkandawire",
-                  "AFORD",
-                  2260,
-                  21.8,
-                ),
-              ]),
-              ward("emfeni-2025", "Emfeni Ward", [
-                candidate(
-                  "emfeni-2025-mcp",
-                  "Ellen Jere",
-                  "MCP",
-                  4210,
-                  40.7,
-                  true,
-                ),
-                candidate("emfeni-2025-utm", "Joseph Mvula", "UTM", 3490, 33.7),
-                candidate(
-                  "emfeni-2025-aford",
-                  "Sunganani Mwafulirwa",
-                  "AFORD",
-                  2650,
-                  25.6,
-                ),
-              ]),
-            ],
-          },
+          totalValidVotes: 29609,
+          spoiltVotes: 344,
+          pageNumber: 129,
         },
       ),
     ],

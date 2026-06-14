@@ -1,0 +1,191 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "lilongwe-msinja-north",
+        "kind": "constituency",
+        "name": "Lilongwe Msinja North"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33.43, -13.74],
+            [33.7, -13.74],
+            [33.7, -13.95],
+            [33.43, -13.95],
+            [33.43, -13.74]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "lilongwe-msinja-north-bunda",
+        "parentId": "lilongwe-msinja-north",
+        "kind": "ward",
+        "name": "Bunda"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33.43, -13.74],
+            [33.565, -13.74],
+            [33.565, -13.95],
+            [33.43, -13.95],
+            [33.43, -13.74]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "lilongwe-msinja-north-katope",
+        "parentId": "lilongwe-msinja-north",
+        "kind": "ward",
+        "name": "Katope"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33.565, -13.74],
+            [33.7, -13.74],
+            [33.7, -13.95],
+            [33.565, -13.95],
+            [33.565, -13.74]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "blantyre-south-west",
+        "kind": "constituency",
+        "name": "Blantyre South West"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [34.9, -15.73],
+            [35.14, -15.73],
+            [35.14, -15.95],
+            [34.9, -15.95],
+            [34.9, -15.73]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "blantyre-south-west-mpemba",
+        "parentId": "blantyre-south-west",
+        "kind": "ward",
+        "name": "Mpemba"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [34.9, -15.73],
+            [35.02, -15.73],
+            [35.02, -15.95],
+            [34.9, -15.95],
+            [34.9, -15.73]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "blantyre-south-west-soche",
+        "parentId": "blantyre-south-west",
+        "kind": "ward",
+        "name": "Soche"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [35.02, -15.73],
+            [35.14, -15.73],
+            [35.14, -15.95],
+            [35.02, -15.95],
+            [35.02, -15.73]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "mzimba-north-east",
+        "kind": "constituency",
+        "name": "Mzimba North East"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33.46, -11.78],
+            [33.75, -11.78],
+            [33.75, -12.03],
+            [33.46, -12.03],
+            [33.46, -11.78]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "mzimba-north-east-njuyu",
+        "parentId": "mzimba-north-east",
+        "kind": "ward",
+        "name": "Njuyu"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33.46, -11.78],
+            [33.605, -11.78],
+            [33.605, -12.03],
+            [33.46, -12.03],
+            [33.46, -11.78]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "mzimba-north-east-ekwendeni",
+        "parentId": "mzimba-north-east",
+        "kind": "ward",
+        "name": "Ekwendeni"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [33.605, -11.78],
+            [33.75, -11.78],
+            [33.75, -12.03],
+            [33.605, -12.03],
+            [33.605, -11.78]
+          ]
+        ]
+      }
+    }
+  ]
+}

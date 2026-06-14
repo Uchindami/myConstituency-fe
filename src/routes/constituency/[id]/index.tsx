@@ -11,6 +11,7 @@ import {
   PartyLegend,
   SourceBadge,
 } from "@/components/civic";
+import { ConstituencyMap } from "@/components/map";
 import type {
   DataSource,
   ElectionResult,
@@ -24,7 +25,6 @@ import {
   getLatestElection,
   getVoteShareSummary,
 } from "@/lib/election-utils";
-import { getPartyColor } from "@/lib/party-colors";
 
 type ConstituencyDetail = {
   constituency: MockConstituency;
@@ -115,7 +115,14 @@ export default component$(() => {
             </p>
           </div>
 
-          <MapSummaryCard constituency={constituency} result={selectedResult} />
+          <ConstituencyMap
+            center={constituency.coordinates}
+            constituencyId={constituency.id}
+            constituencyName={constituency.name}
+            selectedYear={selectedResult.electionYear}
+            wards={constituency.wards}
+            winnerParty={selectedResult.winner.party}
+          />
         </div>
       </section>
 
@@ -247,44 +254,6 @@ export default component$(() => {
         </div>
       </section>
     </main>
-  );
-});
-
-export const MapSummaryCard = component$<{
-  constituency: MockConstituency;
-  result: ElectionResult;
-}>(({ constituency, result }) => {
-  const winnerColor = getPartyColor(result.winner.party);
-
-  return (
-    <div class="border editorial-rule bg-[var(--color-panel)] p-5">
-      <div class="flex items-center justify-between gap-4">
-        <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-          Map preview
-        </p>
-        <p class="text-sm text-[var(--color-muted)]">
-          {constituency.coordinates.lat.toFixed(3)},{" "}
-          {constituency.coordinates.lng.toFixed(3)}
-        </p>
-      </div>
-      <div
-        class="mt-5 grid aspect-[4/3] place-items-center border editorial-rule"
-        style={{
-          background: `linear-gradient(135deg, ${winnerColor} 0 24%, transparent 24% 100%), radial-gradient(circle at 50% 50%, ${winnerColor} 0 15%, transparent 16% 100%)`,
-        }}
-      >
-        <div class="border border-[var(--color-ink)] bg-[var(--color-paper)] px-5 py-4 text-center">
-          <p class="font-semibold">{constituency.name}</p>
-          <p class="mt-1 text-sm text-[var(--color-muted)]">
-            {result.electionYear} winner: {result.winner.party}
-          </p>
-        </div>
-      </div>
-      <p class="mt-4 text-sm leading-6 text-[var(--color-muted)]">
-        Static layout placeholder for the Phase 7 MapLibre layer. Winner color
-        already follows the party registry.
-      </p>
-    </div>
   );
 });
 

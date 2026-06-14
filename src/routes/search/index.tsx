@@ -33,45 +33,49 @@ export default component$(() => {
   const constituencies = useSearchData();
 
   return (
-    <main class="page-shell section-pad">
-      <div class="section-border-bottom">
-        <p class="eyebrow">Browse</p>
-        <h1 class="title-lg mt-sm">Constituency Samples</h1>
-        <p class="lead">
+    <main class="page-shell py-12">
+      <div class="border-b editorial-rule pb-8">
+        <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+          Browse
+        </p>
+        <h1 class="mt-3 font-[var(--font-heading)] text-5xl">
+          Constituency Samples
+        </h1>
+        <p class="mt-4 max-w-2xl text-[var(--color-muted)]">
           Source-backed sample constituencies staged for the MVP landing and
           detail pages.
         </p>
       </div>
 
-      <div class="card-grid mt-xl">
+      <div class="mt-8 grid gap-4">
         {constituencies.value.map((constituency) => (
           <a
             key={constituency.id}
-            class="panel-link"
+            class="block border editorial-rule bg-[var(--color-panel)] p-5 hover:border-[var(--color-ink)]"
             href={`/constituency/${constituency.id}/`}
           >
-            <div class="search-card-grid">
+            <div class="grid gap-4 md:grid-cols-[1fr_auto]">
               <div>
-                <h2 class="font-semibold">{constituency.name}</h2>
-                <p class="mt-xs text-sm muted">
+                <h2 class="text-xl font-semibold">{constituency.name}</h2>
+                <p class="mt-1 text-sm text-[var(--color-muted)]">
                   {constituency.district}, {constituency.region}
                 </p>
-                <p class="mt-sm text-sm muted">
+                <p class="mt-3 text-sm text-[var(--color-muted)]">
                   Latest sample: {constituency.latestYear} -{" "}
                   {constituency.latestWinner} ({constituency.latestParty})
                 </p>
               </div>
-              <div class="stats-grid text-sm">
+              <div class="grid grid-cols-2 gap-4 text-right text-sm md:min-w-64">
                 <div>
                   <p class="font-semibold">
                     {constituency.registeredVoters2025?.toLocaleString() ??
                       "Pending"}
                   </p>
-                  <p class="muted">2025 voters</p>
+                  <p class="text-[var(--color-muted)]">2025 voters</p>
                 </div>
                 <div>
                   <p class="font-semibold">{constituency.sourceCount}</p>
-                  <p class="muted">source records</p>
+                  <p class="text-[var(--color-muted)]">source records</p>
                 </div>
               </div>
             </div>

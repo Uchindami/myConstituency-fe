@@ -5,11 +5,11 @@ export const PartyLegend = component$<{ parties: string[] }>(({ parties }) => {
   const uniqueParties = [...new Set(parties)];
 
   return (
-    <ul class="legend">
+    <ul class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-[var(--color-muted)]">
       {uniqueParties.map((party) => (
-        <li key={party} class="legend-item">
+        <li key={party} class="flex items-center gap-2">
           <span
-            class="legend-swatch"
+            class="size-2.5"
             style={{ backgroundColor: getPartyColor(party) }}
           />
           <span>{party}</span>

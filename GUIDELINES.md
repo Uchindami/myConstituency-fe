@@ -105,10 +105,6 @@ Use MapLibre GL JS, but only as browser-only code:
 
 ## Design System
 
-Use custom CSS only. Do not add Tailwind, utility-CSS frameworks, or Tailwind
-plugins. The visual system should live in project-owned CSS classes and design
-tokens.
-
 Use a monochromatic editorial base with party-color data accents.
 
 ```css
@@ -137,8 +133,8 @@ text equivalents for map insights.
 
 ## Implementation Phases
 
-1. Foundation: Bun, QwikCity, custom CSS, design tokens, folders, party
-   registry, and mock-data structure.
+1. Foundation: Bun, QwikCity, Tailwind, design tokens, folders, party registry,
+   and mock-data structure.
 2. Data model and mock data: sample constituencies, election helpers, boundary
    version fields, and provenance fields.
 3. Landing page: hero, search input, mock location detection, recent elections,

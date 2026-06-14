@@ -129,28 +129,40 @@ export default component$(() => {
 
   return (
     <main>
-      <section class="section-border-bottom">
-        <div class="page-shell hero-grid">
+      <section class="border-b editorial-rule">
+        <div class="page-shell grid gap-10 py-12 lg:grid-cols-[1.2fr_0.8fr] lg:py-16">
           <div>
-            <p class="eyebrow mb-sm">Malawi civic data platform</p>
-            <h1 class="title-xl">Know Your Constituency</h1>
-            <p class="lead">
+            <p class="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
+              Malawi civic data platform
+            </p>
+            <h1 class="max-w-3xl font-[var(--font-heading)] text-5xl leading-tight md:text-6xl">
+              Know Your Constituency
+            </h1>
+            <p class="mt-5 max-w-2xl text-lg leading-8 text-[var(--color-muted)]">
               Explore Malawi&apos;s parliamentary, presidential, and local
               government election history from 1999 to the current boundary era.
             </p>
-            <div class="row-wrap mt-xl">
-              <a class="button button-primary" href="#find">
+            <div class="mt-8 flex flex-wrap gap-3 text-sm">
+              <a
+                class="border border-[var(--color-ink)] bg-[var(--color-ink)] px-4 py-3 font-semibold text-[var(--color-paper)]"
+                href="#find"
+              >
                 Find a constituency
               </a>
-              <a class="button button-secondary" href="/search/">
+              <a
+                class="border editorial-rule px-4 py-3 font-semibold"
+                href="/search/"
+              >
                 Browse samples
               </a>
             </div>
           </div>
 
-          <div class="rule-left">
-            <p class="eyebrow">Source-backed MVP samples</p>
-            <div class="stats-grid mt-lg">
+          <div class="border-l editorial-rule pl-6">
+            <p class="text-sm uppercase tracking-[0.16em] text-[var(--color-muted)]">
+              Source-backed MVP samples
+            </p>
+            <div class="mt-6 grid grid-cols-2 gap-x-6 gap-y-5">
               <StatValue
                 label="constituencies"
                 value={landingData.value.constituencies.length.toString()}
@@ -166,14 +178,19 @@ export default component$(() => {
         </div>
       </section>
 
-      <section id="find" class="page-shell grid-two section-pad">
+      <section
+        id="find"
+        class="page-shell grid gap-8 py-12 lg:grid-cols-[1fr_1fr]"
+      >
         <div>
-          <p class="eyebrow">Search</p>
-          <label class="form-label" for="constituency-search">
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+            Search
+          </p>
+          <label class="mt-4 block" for="constituency-search">
             <span class="sr-only">Search by constituency or district</span>
             <input
               id="constituency-search"
-              class="input-search"
+              class="w-full border border-[var(--color-rule)] bg-[var(--color-panel)] px-4 py-4 text-lg outline-none focus:border-[var(--color-ink)]"
               placeholder="Search by constituency or district"
               type="search"
               value={searchQuery.value}
@@ -182,7 +199,7 @@ export default component$(() => {
               }}
             />
           </label>
-          <div class="card-grid mt-md">
+          <div class="mt-4 grid gap-3">
             {matchingConstituencies.slice(0, 3).map((constituency) => (
               <ConstituencySearchCard
                 key={constituency.id}
@@ -190,7 +207,7 @@ export default component$(() => {
               />
             ))}
             {matchingConstituencies.length === 0 && (
-              <p class="panel muted">
+              <p class="border editorial-rule px-4 py-5 text-[var(--color-muted)]">
                 No sample constituency matches that search yet.
               </p>
             )}
@@ -198,15 +215,19 @@ export default component$(() => {
         </div>
 
         <div>
-          <p class="eyebrow">Mock location detection</p>
-          <div class="panel mt-md">
-            <p class="font-semibold">Use nearby source-backed samples</p>
-            <p class="mt-sm text-sm muted">
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+            Mock location detection
+          </p>
+          <div class="mt-4 border editorial-rule bg-[var(--color-panel)] p-5">
+            <p class="text-lg font-semibold">
+              Use nearby source-backed samples
+            </p>
+            <p class="mt-2 text-sm leading-6 text-[var(--color-muted)]">
               This is a UI-only flow for the MVP. It does not request browser
               geolocation.
             </p>
             <button
-              class="button mt-lg"
+              class="mt-5 border border-[var(--color-ink)] px-4 py-3 font-semibold disabled:cursor-wait disabled:opacity-60"
               disabled={detectionState.value === "loading"}
               type="button"
               onClick$={detectLocation}
@@ -217,9 +238,11 @@ export default component$(() => {
             </button>
 
             {detectionState.value === "done" && (
-              <div class="rule-top mt-lg">
-                <p class="eyebrow">Location detected</p>
-                <div class="card-grid mt-sm">
+              <div class="mt-6 border-t editorial-rule pt-5">
+                <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+                  Location detected
+                </p>
+                <div class="mt-3 grid gap-3">
                   {detectedConstituencies.map((constituency) => (
                     <ConstituencySearchCard
                       key={constituency.id}
@@ -233,10 +256,12 @@ export default component$(() => {
         </div>
       </section>
 
-      <section class="section-border-y">
-        <div class="page-shell section-pad">
-          <p class="eyebrow">Recent elections</p>
-          <div class="election-grid mt-lg">
+      <section class="border-y editorial-rule">
+        <div class="page-shell py-12">
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+            Recent elections
+          </p>
+          <div class="mt-5 grid gap-4 lg:grid-cols-3">
             {landingData.value.recentElections.map((election) => (
               <ElectionStripCard key={election.year} election={election} />
             ))}
@@ -244,14 +269,16 @@ export default component$(() => {
         </div>
       </section>
 
-      <section class="page-shell grid-two landing-how-grid section-pad">
+      <section class="page-shell grid gap-8 py-12 lg:grid-cols-[0.7fr_1.3fr]">
         <div>
-          <p class="eyebrow">How it works</p>
-          <h2 class="title-md mt-sm">
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+            How it works
+          </p>
+          <h2 class="mt-3 font-[var(--font-heading)] text-3xl">
             Built around boundaries, votes, and sources.
           </h2>
         </div>
-        <div class="steps-grid">
+        <div class="grid gap-4 md:grid-cols-3">
           <StepCard
             label="1"
             title="Choose a place"
@@ -275,9 +302,11 @@ export default component$(() => {
 
 export const StatValue = component$<{ label: string; value: string }>(
   ({ label, value }) => (
-    <div class="rule-top">
-      <p class="stat-value">{value}</p>
-      <p class="stat-label">{label}</p>
+    <div class="border-t editorial-rule pt-3">
+      <p class="text-3xl font-semibold">{value}</p>
+      <p class="mt-1 text-xs uppercase tracking-[0.14em] text-[var(--color-muted)]">
+        {label}
+      </p>
     </div>
   ),
 );
@@ -285,11 +314,14 @@ export const StatValue = component$<{ label: string; value: string }>(
 export const ConstituencySearchCard = component$<{
   constituency: ConstituencySummary;
 }>(({ constituency }) => (
-  <a class="panel-link" href={`/constituency/${constituency.id}/`}>
-    <div class="row-between">
+  <a
+    class="block border editorial-rule bg-[var(--color-panel)] p-4 transition-colors hover:border-[var(--color-ink)]"
+    href={`/constituency/${constituency.id}/`}
+  >
+    <div class="flex items-start justify-between gap-4">
       <div>
         <p class="font-semibold">{constituency.name}</p>
-        <p class="mt-xs text-sm muted">
+        <p class="mt-1 text-sm text-[var(--color-muted)]">
           {constituency.district}, {constituency.region}
         </p>
       </div>
@@ -298,7 +330,7 @@ export const ConstituencySearchCard = component$<{
       </span>
     </div>
     {constituency.latestWinner && (
-      <p class="mt-sm text-sm muted">
+      <p class="mt-3 text-sm text-[var(--color-muted)]">
         Latest sample: {constituency.latestWinner} ({constituency.latestParty}){" "}
         with {constituency.latestShare?.toFixed(1)}%.
       </p>
@@ -308,19 +340,21 @@ export const ConstituencySearchCard = component$<{
 
 export const ElectionStripCard = component$<{ election: RecentElection }>(
   ({ election }) => (
-    <article class="panel">
-      <div class="row-between">
-        <h2 class="title-md">{election.year}</h2>
-        <p class="eyebrow">{election.type}</p>
+    <article class="border editorial-rule bg-[var(--color-panel)] p-5">
+      <div class="flex items-baseline justify-between gap-4">
+        <h2 class="font-[var(--font-heading)] text-3xl">{election.year}</h2>
+        <p class="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+          {election.type}
+        </p>
       </div>
       <div
-        class="party-bar party-bar-md party-bar-framed mt-lg"
+        class="mt-5 flex h-3 overflow-hidden border border-[var(--color-rule)]"
         aria-label={`${election.year} party distribution preview`}
       >
         {election.segments.map((segment, index) => (
           <span
             key={`${segment.party}-${index}`}
-            class="party-bar-segment"
+            class="block h-full"
             style={{
               width: `${segment.percentage}%`,
               backgroundColor: getPartyColor(segment.party),
@@ -329,7 +363,9 @@ export const ElectionStripCard = component$<{ election: RecentElection }>(
           />
         ))}
       </div>
-      <p class="mt-md text-sm muted">{election.note}</p>
+      <p class="mt-4 text-sm leading-6 text-[var(--color-muted)]">
+        {election.note}
+      </p>
     </article>
   ),
 );
@@ -339,10 +375,10 @@ export const StepCard = component$<{
   title: string;
   text: string;
 }>(({ label, title, text }) => (
-  <article class="rule-top">
-    <p class="text-sm font-semibold muted">{label}</p>
-    <h3 class="mt-sm font-semibold">{title}</h3>
-    <p class="mt-sm text-sm muted">{text}</p>
+  <article class="border-t editorial-rule pt-4">
+    <p class="text-sm font-semibold text-[var(--color-muted)]">{label}</p>
+    <h3 class="mt-3 text-lg font-semibold">{title}</h3>
+    <p class="mt-2 text-sm leading-6 text-[var(--color-muted)]">{text}</p>
   </article>
 ));
 

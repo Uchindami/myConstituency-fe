@@ -17,7 +17,7 @@ export const CandidateImage = component$<{
     return (
       <img
         alt={`${name}, ${party} candidate`}
-        class="candidate-image"
+        class="size-12 border border-[var(--color-rule)] object-cover"
         height={48}
         src={imageUrl}
         width={48}
@@ -27,7 +27,7 @@ export const CandidateImage = component$<{
 
   return (
     <div
-      class="candidate-initials"
+      class="grid size-12 place-items-center border text-sm font-semibold text-[var(--color-paper)]"
       style={{
         backgroundColor: getPartyColor(party),
         borderColor: getPartyColor(party),

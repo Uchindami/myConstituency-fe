@@ -6,17 +6,19 @@ import {
 } from "@builder.io/qwik-city";
 import { DominanceTimeline, VoteSwingChart } from "@/components/charts";
 import {
+  BoundaryChangeBanner,
   CandidateCard,
   ElectionTypeBadge,
+  LocalGovernmentResults,
   PartyLegend,
   SourceBadge,
+  TripartiteElectionGuard,
 } from "@/components/civic";
 import { ConstituencyMap } from "@/components/map";
 import type {
   DataSource,
   ElectionResult,
   MockConstituency,
-  WardResult,
 } from "@/data/mock/constituencies";
 import { MOCK_CONSTITUENCIES } from "@/data/mock/constituencies";
 import {
@@ -163,9 +165,11 @@ export default component$(() => {
 
         <div class="grid gap-6">
           {boundaryMismatch && (
-            <BoundaryWarning
+            <BoundaryChangeBanner
               currentBoundary={constituency.boundaryVersion}
               selectedBoundary={selectedResult.boundaryVersion}
+              currentSetCode={constituency.boundarySetCode}
+              selectedSetCode={selectedResult.boundarySetCode}
             />
           )}
 
@@ -238,9 +242,15 @@ export default component$(() => {
 
           <VoteSwingChart results={constituency.results} />
 
-          {selectedResult.localGovernment && (
-            <LocalGovernmentPanel
+          {selectedResult.localGovernment ? (
+            <LocalGovernmentResults
+              electionYear={selectedResult.electionYear}
               wards={selectedResult.localGovernment.wards}
+            />
+          ) : (
+            <TripartiteElectionGuard
+              electionType={selectedResult.electionType}
+              electionYear={selectedResult.electionYear}
             />
           )}
 
@@ -257,23 +267,6 @@ export default component$(() => {
   );
 });
 
-export const BoundaryWarning = component$<{
-  currentBoundary: string;
-  selectedBoundary: string;
-}>(({ currentBoundary, selectedBoundary }) => (
-  <aside class="border border-[var(--color-ink)] bg-[var(--color-paper)] p-5">
-    <p class="text-sm font-semibold uppercase tracking-[0.16em]">
-      Boundary caution
-    </p>
-    <p class="mt-2 leading-7 text-[var(--color-muted)]">
-      You are viewing a {selectedBoundary} election result inside the current{" "}
-      {currentBoundary} constituency profile. Malawi moved from 193 to 229
-      constituencies after the 2022 boundary review, so historic comparisons
-      need this context.
-    </p>
-  </aside>
-));
-
 export const MetricCard = component$<{ label: string; value: string }>(
   ({ label, value }) => (
     <div class="border-t editorial-rule pt-3">
@@ -282,36 +275,6 @@ export const MetricCard = component$<{ label: string; value: string }>(
         {label}
       </p>
     </div>
-  ),
-);
-
-export const LocalGovernmentPanel = component$<{ wards: WardResult[] }>(
-  ({ wards }) => (
-    <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-      <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-        Local government sample
-      </p>
-      <div class="mt-5 grid gap-4 md:grid-cols-2">
-        {wards.map((ward) => (
-          <article key={ward.wardId} class="border-t editorial-rule pt-3">
-            <h3 class="font-semibold">{ward.wardName}</h3>
-            <p class="mt-1 text-sm text-[var(--color-muted)]">
-              {ward.winner.name} won for {ward.winner.party} with{" "}
-              {ward.winner.voteShare.toFixed(1)}%.
-            </p>
-            <div class="mt-3 grid gap-2">
-              {ward.candidates.map((candidate) => (
-                <CandidateCard
-                  key={candidate.candidateId}
-                  candidate={candidate}
-                  compact
-                />
-              ))}
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
   ),
 );
 

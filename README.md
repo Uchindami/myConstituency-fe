@@ -20,7 +20,11 @@ bun dev
 bun run build
 bun run lint
 bun run format
+bun run validate.data
 ```
+
+`bun run validate.data` checks the source-backed mock constituency records,
+winner flags, boundary fields, source references, and GeoJSON sample coverage.
 
 Development is local-first. Do not add CI/CD, deployment workflows, or backend
 replacement code unless explicitly requested.

@@ -142,6 +142,7 @@ export default component$(() => {
               return (
                 <button
                   key={year}
+                  aria-pressed={selectedYear.value === year}
                   class={[
                     "border px-4 py-3 text-left transition-colors",
                     selectedYear.value === year
@@ -163,7 +164,7 @@ export default component$(() => {
           </div>
         </aside>
 
-        <div class="grid gap-6">
+        <div class="grid gap-6" aria-live="polite">
           {boundaryMismatch && (
             <BoundaryChangeBanner
               currentBoundary={constituency.boundaryVersion}
@@ -295,6 +296,11 @@ export const SourcePanel = component$<{ sources: DataSource[] }>(
         <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
           Sources
         </p>
+        {uniqueSources.length === 0 && (
+          <p class="mt-4 text-sm leading-6 text-[var(--color-muted)]">
+            No source records are attached to this sample yet.
+          </p>
+        )}
         <div class="mt-4 grid gap-3">
           {uniqueSources.map((source) => (
             <SourceBadge

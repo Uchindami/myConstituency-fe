@@ -28,43 +28,52 @@ export const LocalGovernmentResults = component$<{
       share before the candidate list.
     </p>
 
-    <div class="mt-5 grid gap-5 md:grid-cols-2">
-      {wards.map((ward) => (
-        <article key={ward.wardId} class="border-t editorial-rule pt-4">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 class="font-semibold">{ward.wardName}</h3>
-            <p class="text-sm font-semibold text-[var(--color-muted)]">
-              Ward {ward.wardId}
+    {wards.length === 0 && (
+      <p class="mt-5 border-t editorial-rule pt-4 text-sm leading-6 text-[var(--color-muted)]">
+        No ward-level local-government results are attached to this election
+        sample yet.
+      </p>
+    )}
+
+    {wards.length > 0 && (
+      <div class="mt-5 grid gap-5 md:grid-cols-2">
+        {wards.map((ward) => (
+          <article key={ward.wardId} class="border-t editorial-rule pt-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-semibold">{ward.wardName}</h3>
+              <p class="text-sm font-semibold text-[var(--color-muted)]">
+                Ward {ward.wardId}
+              </p>
+            </div>
+            <p class="mt-1 text-sm text-[var(--color-muted)]">
+              {ward.winner.name} won for {ward.winner.party} with{" "}
+              {ward.winner.voteShare.toFixed(1)}%.
             </p>
-          </div>
-          <p class="mt-1 text-sm text-[var(--color-muted)]">
-            {ward.winner.name} won for {ward.winner.party} with{" "}
-            {ward.winner.voteShare.toFixed(1)}%.
-          </p>
 
-          <div class="mt-3">
-            <PartyBar
-              label={`${ward.wardName} ward candidate vote shares`}
-              segments={ward.candidates.map((candidate) => ({
-                label: candidate.name,
-                party: candidate.party,
-                percentage: candidate.voteShare,
-              }))}
-              heightClass="h-2.5"
-            />
-          </div>
-
-          <div class="mt-3 grid gap-2">
-            {ward.candidates.map((candidate) => (
-              <CandidateCard
-                key={candidate.candidateId}
-                candidate={candidate}
-                compact
+            <div class="mt-3">
+              <PartyBar
+                label={`${ward.wardName} ward candidate vote shares`}
+                segments={ward.candidates.map((candidate) => ({
+                  label: candidate.name,
+                  party: candidate.party,
+                  percentage: candidate.voteShare,
+                }))}
+                heightClass="h-2.5"
               />
-            ))}
-          </div>
-        </article>
-      ))}
-    </div>
+            </div>
+
+            <div class="mt-3 grid gap-2">
+              {ward.candidates.map((candidate) => (
+                <CandidateCard
+                  key={candidate.candidateId}
+                  candidate={candidate}
+                  compact
+                />
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    )}
   </section>
 ));

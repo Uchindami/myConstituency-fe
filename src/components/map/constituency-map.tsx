@@ -174,11 +174,14 @@ export const ConstituencyMap = component$<{
         </div>
 
         <div
-          class="mt-5 h-[360px] overflow-hidden border editorial-rule bg-[var(--color-paper)]"
+          class="mt-5 flex h-[360px] items-center justify-center overflow-hidden border editorial-rule bg-[var(--color-paper)] text-center text-sm leading-6 text-[var(--color-muted)]"
           ref={mapContainer}
           role="img"
           aria-label={`${constituencyName} map showing ${selectedYear} ${winnerParty} winner color and ward outlines`}
-        />
+        >
+          Map loading. {constituencyName} is centered near{" "}
+          {center.lat.toFixed(3)}, {center.lng.toFixed(3)}.
+        </div>
 
         <div class="mt-4 flex flex-wrap gap-4 text-sm text-[var(--color-muted)]">
           <span class="flex items-center gap-2">

@@ -35,6 +35,15 @@ a {
   color: inherit;
 }
 
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
 .page-shell {
   width: min(1120px, calc(100% - 32px));
   margin-inline: auto;
@@ -42,4 +51,16 @@ a {
 
 .editorial-rule {
   border-color: var(--color-rule);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
 }

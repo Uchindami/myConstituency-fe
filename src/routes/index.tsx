@@ -1,21 +1,9 @@
 import { $, component$, useSignal } from "@builder.io/qwik";
 import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
 import { MOCK_CONSTITUENCIES } from "@/data/mock/constituencies";
+import type { ConstituencySummary } from "@/lib/constituency-summaries";
+import { summarizeConstituency } from "@/lib/constituency-summaries";
 import { getPartyColor } from "@/lib/party-colors";
-
-type ConstituencySummary = {
-  id: string;
-  name: string;
-  district: string;
-  region: string;
-  wardCount: number;
-  latestYear?: number;
-  latestWinner?: string;
-  latestParty?: string;
-  latestShare?: number;
-  registeredVoters2025?: number;
-  boundaryVersion: string;
-};
 
 type RecentElection = {
   year: number;
@@ -28,28 +16,7 @@ type RecentElection = {
 };
 
 export const useLandingData = routeLoader$(() => {
-  const constituencies: ConstituencySummary[] = MOCK_CONSTITUENCIES.map(
-    (constituency) => {
-      const latestResult = [...constituency.results].sort(
-        (left, right) => right.electionYear - left.electionYear,
-      )[0];
-
-      return {
-        id: constituency.id,
-        name: constituency.name,
-        district: constituency.district,
-        region: constituency.region,
-        wardCount: constituency.wards.length,
-        latestYear: latestResult?.electionYear,
-        latestWinner: latestResult?.winner.name,
-        latestParty: latestResult?.winner.party,
-        latestShare: latestResult?.winner.voteShare,
-        registeredVoters2025:
-          constituency.voterRegistration2025?.registeredVoters,
-        boundaryVersion: constituency.boundaryVersion,
-      };
-    },
-  );
+  const constituencies = MOCK_CONSTITUENCIES.map(summarizeConstituency);
 
   const recentElections: RecentElection[] = [
     {

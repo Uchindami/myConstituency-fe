@@ -62,8 +62,9 @@ objects in Qwik state, or serialize full GeoJSON through loaders/signals.
 
 ## Data Rules
 
-Use mock TypeScript data first, shaped to match real source types when generated
-GraphQL types exist in `src/source`.
+Use the Rust GraphQL backend for civic data. Landing and search are integrated;
+remaining detail/map mocks are temporary migration inputs only and must not be used
+as runtime fallback when the backend is unavailable.
 
 Every boundary-sensitive constituency and result must include:
 
@@ -100,7 +101,8 @@ Use MapLibre GL JS, but only as browser-only code:
 - Dynamically import `maplibre-gl` inside `useVisibleTask$`.
 - Do not put map instances in `useStore()`.
 - Clean up maps with `map.remove()`.
-- Fetch GeoJSON from `public/geo`.
+- Fetch selected constituency GeoJSON from the Rust GraphQL backend.
+- Do not serialize or fetch the full national geometry dataset for one detail page.
 - Keep map components small.
 
 ## Design System
@@ -137,7 +139,7 @@ text equivalents for map insights.
    and mock-data structure.
 2. Data model and mock data: sample constituencies, election helpers, boundary
    version fields, and provenance fields.
-3. Landing page: hero, search input, mock location detection, recent elections,
+3. Landing page: hero, search input, backend directory data, recent elections,
    how it works, and browse/search entry point.
 4. Constituency detail layout: detail route, route loader, map/history layout,
    and selected year signal.
@@ -154,8 +156,7 @@ text equivalents for map insights.
 
 ## Final MVP Goal
 
-The MVP should let a user open the landing page, search for a constituency or
-use mock location detection, open a detail page, see a map focused on that
+The MVP should let a user open the landing page, search for a constituency, open a detail page, see a map focused on that
 constituency, select election years, see winner colors update, view candidate
 results, party vote share, dominance over time, local government ward results,
 boundary changes, and clear data sources.

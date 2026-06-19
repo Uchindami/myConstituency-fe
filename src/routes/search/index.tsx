@@ -1,21 +1,35 @@
 import { component$ } from "@builder.io/qwik";
 import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
-import { MOCK_CONSTITUENCIES } from "@/data/mock/constituencies";
+import { loadConstituencySummaries } from "@/lib/civic-api.server";
 import {
   searchConstituencySummaries,
-  summarizeConstituency,
+  type ConstituencySummary,
 } from "@/lib/constituency-summaries";
+import { resolveGraphqlUrl } from "@/lib/graphql.server";
 
-export const useSearchData = routeLoader$(({ url }) => {
+export const useSearchData = routeLoader$(async ({ env, url }) => {
   const query = url.searchParams.get("q") ?? "";
-  const constituencies = MOCK_CONSTITUENCIES.map(summarizeConstituency);
-  const matches = searchConstituencySummaries(constituencies, query);
+  const endpoint = resolveGraphqlUrl((name) => env.get(name));
 
-  return {
-    constituencies: matches,
-    query,
-    totalCount: constituencies.length,
-  };
+  try {
+    const allConstituencies = await loadConstituencySummaries(endpoint);
+    return {
+      available: true as const,
+      constituencies: searchConstituencySummaries(allConstituencies, query),
+      query,
+      totalCount: allConstituencies.length,
+      error: null,
+    };
+  } catch (error) {
+    console.error("Failed to load constituency directory", error);
+    return {
+      available: false as const,
+      constituencies: [] as ConstituencySummary[],
+      query,
+      totalCount: 0,
+      error: "The constituency directory is temporarily unavailable.",
+    };
+  }
 });
 
 export default component$(() => {
@@ -28,23 +42,32 @@ export default component$(() => {
           Browse
         </p>
         <h1 class="mt-3 font-[var(--font-heading)] text-5xl">
-          Constituency Samples
+          Constituency Directory
         </h1>
         <p class="mt-4 max-w-2xl text-[var(--color-muted)]">
-          Source-backed sample constituencies staged for the MVP landing and
-          detail pages.
+          Current constituencies from Malawi&apos;s active 229-seat boundary
+          set.
         </p>
       </div>
 
+      {!searchData.value.available && (
+        <p
+          class="mt-8 border border-red-700 bg-red-50 p-4 text-red-900"
+          aria-live="polite"
+        >
+          {searchData.value.error}
+        </p>
+      )}
+
       <form class="mt-8 grid gap-3 md:grid-cols-[1fr_auto]" method="get">
         <label for="browse-search">
-          <span class="sr-only">Search constituency samples</span>
+          <span class="sr-only">Search constituencies</span>
           <input
             class="w-full border border-[var(--color-rule)] bg-[var(--color-panel)] px-4 py-4 text-lg outline-none focus:border-[var(--color-ink)]"
             defaultValue={searchData.value.query}
             id="browse-search"
             name="q"
-            placeholder="Search by constituency, district, party, or ward"
+            placeholder="Search by constituency, region, or code"
             type="search"
           />
         </label>
@@ -58,7 +81,7 @@ export default component$(() => {
 
       <p class="mt-4 text-sm text-[var(--color-muted)]">
         Showing {searchData.value.constituencies.length} of{" "}
-        {searchData.value.totalCount} source-backed samples
+        {searchData.value.totalCount} constituencies
         {searchData.value.query ? ` for "${searchData.value.query}"` : ""}.
       </p>
 
@@ -67,40 +90,30 @@ export default component$(() => {
           <a
             key={constituency.id}
             class="block border editorial-rule bg-[var(--color-panel)] p-5 hover:border-[var(--color-ink)]"
-            href={`/constituency/${constituency.id}/`}
+            href={`/constituency/${constituency.slug}/`}
           >
-            <div class="grid gap-4 md:grid-cols-[1fr_auto]">
+            <div class="flex items-start justify-between gap-4">
               <div>
                 <h2 class="text-xl font-semibold">{constituency.name}</h2>
                 <p class="mt-1 text-sm text-[var(--color-muted)]">
-                  {constituency.district}, {constituency.region}
-                </p>
-                <p class="mt-3 text-sm text-[var(--color-muted)]">
-                  Latest sample: {constituency.latestYear} -{" "}
-                  {constituency.latestWinner} ({constituency.latestParty})
+                  {constituency.region} Region
                 </p>
               </div>
-              <div class="grid grid-cols-2 gap-4 text-right text-sm md:min-w-64">
-                <div>
-                  <p class="font-semibold">
-                    {constituency.registeredVoters2025?.toLocaleString() ??
-                      "Pending"}
-                  </p>
-                  <p class="text-[var(--color-muted)]">2025 voters</p>
-                </div>
-                <div>
-                  <p class="font-semibold">{constituency.sourceCount}</p>
-                  <p class="text-[var(--color-muted)]">source records</p>
-                </div>
+              <div class="text-right text-sm">
+                <p class="font-semibold">{constituency.code ?? "No code"}</p>
+                <p class="text-[var(--color-muted)]">
+                  {constituency.boundarySetCode}
+                </p>
               </div>
             </div>
           </a>
         ))}
-        {searchData.value.constituencies.length === 0 && (
-          <p class="border editorial-rule bg-[var(--color-panel)] p-5 text-[var(--color-muted)]">
-            No source-backed constituency sample matches that search yet.
-          </p>
-        )}
+        {searchData.value.available &&
+          searchData.value.constituencies.length === 0 && (
+            <p class="border editorial-rule bg-[var(--color-panel)] p-5 text-[var(--color-muted)]">
+              No current constituency matches that search.
+            </p>
+          )}
       </div>
     </main>
   );
@@ -111,7 +124,7 @@ export const head: DocumentHead = {
   meta: [
     {
       name: "description",
-      content: "Browse source-backed Malawi constituency samples.",
+      content: "Browse Malawi constituencies from the current boundary set.",
     },
   ],
 };

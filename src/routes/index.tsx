@@ -1,98 +1,55 @@
-import { $, component$, useSignal } from "@builder.io/qwik";
+import { component$, useSignal } from "@builder.io/qwik";
 import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
-import { MOCK_CONSTITUENCIES } from "@/data/mock/constituencies";
+import {
+  loadConstituencySummaries,
+  loadRecentElections,
+  type RecentElection,
+} from "@/lib/civic-api.server";
 import type { ConstituencySummary } from "@/lib/constituency-summaries";
-import { summarizeConstituency } from "@/lib/constituency-summaries";
-import { getPartyColor } from "@/lib/party-colors";
+import { resolveGraphqlUrl } from "@/lib/graphql.server";
 
-type RecentElection = {
-  year: number;
-  type: string;
-  note: string;
-  segments: {
-    party: string;
-    percentage: number;
-  }[];
-};
+export const useLandingData = routeLoader$(async ({ env }) => {
+  const endpoint = resolveGraphqlUrl((name) => env.get(name));
 
-export const useLandingData = routeLoader$(() => {
-  const constituencies = MOCK_CONSTITUENCIES.map(summarizeConstituency);
+  try {
+    const [constituencies, recentElections] = await Promise.all([
+      loadConstituencySummaries(endpoint),
+      loadRecentElections(endpoint),
+    ]);
 
-  const recentElections: RecentElection[] = [
-    {
-      year: 2019,
-      type: "Tripartite",
-      note: "Latest complete parliamentary sample in the local civic-data extract.",
-      segments: constituencies
-        .map((constituency) => ({
-          party: constituency.latestParty ?? "IND",
-          percentage: constituency.latestShare ?? 0,
-        }))
-        .filter((segment) => segment.percentage > 0),
-    },
-    {
-      year: 2020,
-      type: "Fresh Presidential",
-      note: "Presidential rerun data is available in the source repo for later route integration.",
-      segments: [
-        { party: "MCP", percentage: 58.6 },
-        { party: "DPP", percentage: 39.4 },
-        { party: "IND", percentage: 2 },
-      ],
-    },
-    {
-      year: 2025,
-      type: "Tripartite",
-      note: "Current boundary-era sample uses MEC voter registration by constituency.",
-      segments: constituencies.map((constituency) => ({
-        party: "IND",
-        percentage:
-          ((constituency.registeredVoters2025 ?? 0) /
-            constituencies.reduce(
-              (total, item) => total + (item.registeredVoters2025 ?? 0),
-              0,
-            )) *
-          100,
-      })),
-    },
-  ];
-
-  return {
-    constituencies,
-    recentElections,
-    totalRegistered2025: constituencies.reduce(
-      (total, constituency) => total + (constituency.registeredVoters2025 ?? 0),
-      0,
-    ),
-  };
+    return {
+      available: true as const,
+      constituencies,
+      recentElections,
+      error: null,
+    };
+  } catch (error) {
+    console.error("Failed to load landing civic data", error);
+    return {
+      available: false as const,
+      constituencies: [] as ConstituencySummary[],
+      recentElections: [] as RecentElection[],
+      error: "Civic data is temporarily unavailable. Please try again shortly.",
+    };
+  }
 });
 
 export default component$(() => {
   const landingData = useLandingData();
   const searchQuery = useSignal("");
-  const detectionState = useSignal<"idle" | "loading" | "done">("idle");
 
   const matchingConstituencies = landingData.value.constituencies.filter(
     (constituency) => {
       const query = searchQuery.value.trim().toLowerCase();
       if (!query) return true;
 
-      return [constituency.name, constituency.district, constituency.region]
+      return [constituency.name, constituency.region, constituency.code]
+        .filter(Boolean)
         .join(" ")
         .toLowerCase()
         .includes(query);
     },
   );
-
-  const detectedConstituencies = landingData.value.constituencies.slice(0, 2);
-
-  const detectLocation = $(() => {
-    detectionState.value = "loading";
-
-    window.setTimeout(() => {
-      detectionState.value = "done";
-    }, 700);
-  });
 
   return (
     <main>
@@ -106,8 +63,8 @@ export default component$(() => {
               Know Your Constituency
             </h1>
             <p class="mt-5 max-w-2xl text-lg leading-8 text-[var(--color-muted)]">
-              Explore Malawi&apos;s parliamentary, presidential, and local
-              government election history from 1999 to the current boundary era.
+              Explore Malawi&apos;s parliamentary representation, election
+              history, voter registration, and current boundary geography.
             </p>
             <div class="mt-8 flex flex-wrap gap-3 text-sm">
               <a
@@ -120,30 +77,35 @@ export default component$(() => {
                 class="border editorial-rule px-4 py-3 font-semibold"
                 href="/search/"
               >
-                Browse samples
+                Browse constituencies
               </a>
             </div>
           </div>
 
           <div class="border-l editorial-rule pl-6">
             <p class="text-sm uppercase tracking-[0.16em] text-[var(--color-muted)]">
-              Source-backed MVP samples
+              Current boundary dataset
             </p>
             <div class="mt-6 grid grid-cols-2 gap-x-6 gap-y-5">
               <StatValue
-                label="constituencies"
+                label="loaded constituencies"
                 value={landingData.value.constituencies.length.toString()}
               />
               <StatValue label="boundary seats" value="229" />
-              <StatValue
-                label="2025 registered"
-                value={landingData.value.totalRegistered2025.toLocaleString()}
-              />
-              <StatValue label="local wards" value="2014" />
+              <StatValue label="boundary set" value="2022" />
+              <StatValue label="data source" value="MEC" />
             </div>
           </div>
         </div>
       </section>
+
+      {!landingData.value.available && (
+        <section class="page-shell py-6" aria-live="polite">
+          <p class="border border-red-700 bg-red-50 p-4 text-red-900">
+            {landingData.value.error}
+          </p>
+        </section>
+      )}
 
       <section
         id="find"
@@ -154,11 +116,11 @@ export default component$(() => {
             Search
           </p>
           <label class="mt-4 block" for="constituency-search">
-            <span class="sr-only">Search by constituency or district</span>
+            <span class="sr-only">Search by constituency, region, or code</span>
             <input
               id="constituency-search"
               class="w-full border border-[var(--color-rule)] bg-[var(--color-panel)] px-4 py-4 text-lg outline-none focus:border-[var(--color-ink)]"
-              placeholder="Search by constituency or district"
+              placeholder="Search by constituency, region, or code"
               type="search"
               value={searchQuery.value}
               onInput$={(_, element) => {
@@ -167,58 +129,38 @@ export default component$(() => {
             />
           </label>
           <div class="mt-4 grid gap-3">
-            {matchingConstituencies.slice(0, 3).map((constituency) => (
+            {matchingConstituencies.slice(0, 4).map((constituency) => (
               <ConstituencySearchCard
                 key={constituency.id}
                 constituency={constituency}
               />
             ))}
-            {matchingConstituencies.length === 0 && (
-              <p class="border editorial-rule px-4 py-5 text-[var(--color-muted)]">
-                No sample constituency matches that search yet.
-              </p>
-            )}
+            {landingData.value.available &&
+              matchingConstituencies.length === 0 && (
+                <p class="border editorial-rule px-4 py-5 text-[var(--color-muted)]">
+                  No current constituency matches that search.
+                </p>
+              )}
           </div>
         </div>
 
         <div>
           <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-            Mock location detection
+            Browse
           </p>
           <div class="mt-4 border editorial-rule bg-[var(--color-panel)] p-5">
-            <p class="text-lg font-semibold">
-              Use nearby source-backed samples
-            </p>
+            <p class="text-lg font-semibold">All current constituencies</p>
             <p class="mt-2 text-sm leading-6 text-[var(--color-muted)]">
-              This is a UI-only flow for the MVP. It does not request browser
-              geolocation.
+              Browse the active 229-seat boundary set loaded from the civic-data
+              backend. Constituency detail pages add results, sources, wards,
+              and map geometry as those records are available.
             </p>
-            <button
-              class="mt-5 border border-[var(--color-ink)] px-4 py-3 font-semibold disabled:cursor-wait disabled:opacity-60"
-              disabled={detectionState.value === "loading"}
-              type="button"
-              onClick$={detectLocation}
+            <a
+              class="mt-5 inline-block border border-[var(--color-ink)] px-4 py-3 font-semibold"
+              href="/search/"
             >
-              {detectionState.value === "loading"
-                ? "Detecting..."
-                : "Detect my location"}
-            </button>
-
-            {detectionState.value === "done" && (
-              <div class="mt-6 border-t editorial-rule pt-5">
-                <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-                  Location detected
-                </p>
-                <div class="mt-3 grid gap-3">
-                  {detectedConstituencies.map((constituency) => (
-                    <ConstituencySearchCard
-                      key={constituency.id}
-                      constituency={constituency}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+              Open constituency directory
+            </a>
           </div>
         </div>
       </section>
@@ -226,12 +168,18 @@ export default component$(() => {
       <section class="border-y editorial-rule">
         <div class="page-shell py-12">
           <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-            Recent elections
+            Available elections
           </p>
           <div class="mt-5 grid gap-4 lg:grid-cols-3">
             {landingData.value.recentElections.map((election) => (
-              <ElectionStripCard key={election.year} election={election} />
+              <ElectionCard key={election.id} election={election} />
             ))}
+            {landingData.value.available &&
+              landingData.value.recentElections.length === 0 && (
+                <p class="border editorial-rule bg-[var(--color-panel)] p-5 text-[var(--color-muted)] lg:col-span-3">
+                  Election records have not been published by the backend yet.
+                </p>
+              )}
           </div>
         </div>
       </section>
@@ -249,17 +197,17 @@ export default component$(() => {
           <StepCard
             label="1"
             title="Choose a place"
-            text="Search constituency and district samples from the local civic-data extract."
+            text="Search the current constituency directory."
           />
           <StepCard
             label="2"
             title="Compare history"
-            text="Track winners, vote share, and 193-seat boundary-era results."
+            text="Review results in their correct boundary era."
           />
           <StepCard
             label="3"
             title="Check provenance"
-            text="Surface source documents, page numbers, and extracted record IDs."
+            text="Follow the sources attached to civic records."
           />
         </div>
       </section>
@@ -283,29 +231,23 @@ export const ConstituencySearchCard = component$<{
 }>(({ constituency }) => (
   <a
     class="block border editorial-rule bg-[var(--color-panel)] p-4 transition-colors hover:border-[var(--color-ink)]"
-    href={`/constituency/${constituency.id}/`}
+    href={`/constituency/${constituency.slug}/`}
   >
     <div class="flex items-start justify-between gap-4">
       <div>
         <p class="font-semibold">{constituency.name}</p>
         <p class="mt-1 text-sm text-[var(--color-muted)]">
-          {constituency.district}, {constituency.region}
+          {constituency.region} Region
         </p>
       </div>
       <span class="text-sm font-semibold">
-        {constituency.latestYear ?? "Source"}
+        {constituency.code ?? constituency.boundarySetCode}
       </span>
     </div>
-    {constituency.latestWinner && (
-      <p class="mt-3 text-sm text-[var(--color-muted)]">
-        Latest sample: {constituency.latestWinner} ({constituency.latestParty}){" "}
-        with {constituency.latestShare?.toFixed(1)}%.
-      </p>
-    )}
   </a>
 ));
 
-export const ElectionStripCard = component$<{ election: RecentElection }>(
+export const ElectionCard = component$<{ election: RecentElection }>(
   ({ election }) => (
     <article class="border editorial-rule bg-[var(--color-panel)] p-5">
       <div class="flex items-baseline justify-between gap-4">
@@ -314,24 +256,9 @@ export const ElectionStripCard = component$<{ election: RecentElection }>(
           {election.type}
         </p>
       </div>
-      <div
-        class="mt-5 flex h-3 overflow-hidden border border-[var(--color-rule)]"
-        aria-label={`${election.year} party distribution preview`}
-      >
-        {election.segments.map((segment, index) => (
-          <span
-            key={`${segment.party}-${index}`}
-            class="block h-full"
-            style={{
-              width: `${segment.percentage}%`,
-              backgroundColor: getPartyColor(segment.party),
-            }}
-            title={`${segment.party}: ${segment.percentage.toFixed(1)}%`}
-          />
-        ))}
-      </div>
-      <p class="mt-4 text-sm leading-6 text-[var(--color-muted)]">
-        {election.note}
+      <p class="mt-5 font-semibold">{election.name}</p>
+      <p class="mt-2 text-sm text-[var(--color-muted)]">
+        Boundary set {election.boundarySetCode}
       </p>
     </article>
   ),
@@ -355,7 +282,7 @@ export const head: DocumentHead = {
     {
       name: "description",
       content:
-        "Search source-backed Malawi constituency election samples and explore recent civic data.",
+        "Search Malawi constituencies and explore source-backed civic data.",
     },
   ],
 };

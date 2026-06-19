@@ -1,5 +1,5 @@
 const DEFAULT_GRAPHQL_URL = "http://127.0.0.1:8080/graphql";
-const GRAPHQL_TIMEOUT_MS = 10_000;
+const GRAPHQL_TIMEOUT_MS = 30_000;
 
 type GraphqlError = {
   message?: string;

@@ -10,22 +10,18 @@ Complete and commit one phase at a time.
 - Phase 2: frontend server-side GraphQL transport, active-boundary pagination,
   real landing/search data, slug links, explicit unavailable states, and host/
   Docker URL examples.
+- Phase 3: real slug-based constituency profiles, current/historic
+  parliamentary contests, candidate/chart adapters, backend boundary geometry,
+  wards, registration centres, and removal of mock/static map fallback.
 
 ## Remaining
 
-1. Replace the constituency detail loader and mock domain types with a real
-   backend profile model.
-2. Feed real election contests/results into candidate cards and charts; render
-   honest empty states where presidential or local-government imports do not
-   yet exist.
-3. Build a selected-constituency MapLibre `FeatureCollection` from backend
-   GeoJSON and remove `public/geo/constituency-samples.geojson`.
-4. Add the frontend production Dockerfile and a Docker-development path while
+1. Add the frontend production Dockerfile and a Docker-development path while
    preserving direct host development.
-5. Add uniquely named myConstituency API, worker, and frontend services to
+2. Add uniquely named myConstituency API, worker, and frontend services to
    `server-infra`, sharing Redis with an app-specific key prefix and using no
    Postgres container.
-6. Add nginx host placeholders, validate shared compose, refresh runbooks, and
+3. Add nginx host placeholders, validate shared compose, refresh runbooks, and
    run production-equivalent smoke tests.
 
 ## Runtime URLs

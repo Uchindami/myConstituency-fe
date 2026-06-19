@@ -1,5 +1,5 @@
 import { component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
-import type { ElectionResult } from "@/data/mock/constituencies";
+import type { ElectionResult } from "@/lib/civic-types";
 import {
   buildVoteSwing,
   createPercentScale,

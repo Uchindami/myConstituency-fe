@@ -1,73 +1,55 @@
 import { component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
-import type {
-  Feature,
-  FeatureCollection,
-  GeoJsonProperties,
-  Geometry,
-} from "geojson";
+import type { Feature, Geometry } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
+import type { GeoJsonGeometry, RegistrationCentre } from "@/lib/civic-types";
+import {
+  buildConstituencyFeatureCollection,
+  getGeometryPoint,
+  type ConstituencyMapProperties,
+} from "@/lib/map-geojson";
 import { getPartyColor } from "@/lib/party-colors";
-
-type Coordinate = {
-  lat: number;
-  lng: number;
-};
-
-type ConstituencyMapProperties = GeoJsonProperties & {
-  id?: string;
-  parentId?: string;
-  kind?: string;
-  name?: string;
-};
-
-type ConstituencyMapFeature = Feature<Geometry, ConstituencyMapProperties>;
-
-type ConstituencyMapFeatureCollection = FeatureCollection<
-  Geometry,
-  ConstituencyMapProperties
->;
 
 type Bounds = [[number, number], [number, number]];
 
 export const ConstituencyMap = component$<{
   constituencyId: string;
   constituencyName: string;
-  center: Coordinate;
-  winnerParty: string;
-  selectedYear: number;
+  geometry?: GeoJsonGeometry;
+  centroid?: GeoJsonGeometry;
+  winnerParty?: string;
+  selectedYear?: number;
   wards: string[];
-  geoJsonUrl?: string;
-}>(
-  ({
-    constituencyId,
-    constituencyName,
-    center,
-    winnerParty,
-    selectedYear,
-    wards,
-    geoJsonUrl = "/geo/constituency-samples.geojson",
-  }) => {
-    const mapContainer = useSignal<Element>();
-    const winnerColor = getPartyColor(winnerParty);
+  registrationCentres: RegistrationCentre[];
+}>((props) => {
+  const mapContainer = useSignal<Element>();
+  const mapError = useSignal(false);
+  const winnerColor = getPartyColor(props.winnerParty ?? "IND");
 
-    // MapLibre is intentionally loaded only after this component is visible in the browser.
-    // eslint-disable-next-line qwik/no-use-visible-task
-    useVisibleTask$(async ({ cleanup, track }) => {
-      track(() => `${constituencyId}:${winnerParty}:${selectedYear}`);
+  // MapLibre is intentionally loaded only after this component is visible in the browser.
+  // eslint-disable-next-line qwik/no-use-visible-task
+  useVisibleTask$(async ({ cleanup, track }) => {
+    track(
+      () =>
+        `${props.constituencyId}:${props.winnerParty}:${props.selectedYear}:${props.registrationCentres.length}`,
+    );
 
-      if (!mapContainer.value) return;
+    if (!mapContainer.value || !props.geometry) return;
 
+    mapError.value = false;
+
+    try {
       const maplibregl = await import("maplibre-gl");
-      const response = await fetch(geoJsonUrl);
-      const geoJson =
-        (await response.json()) as ConstituencyMapFeatureCollection;
-      const selectedFeature = geoJson.features.find(
-        (feature) =>
-          feature.properties?.id === constituencyId &&
-          feature.properties.kind === "constituency",
+      const geoJson = buildConstituencyFeatureCollection(
+        {
+          id: props.constituencyId,
+          name: props.constituencyName,
+          geometry: props.geometry,
+        },
+        props.registrationCentres,
       );
-      const bounds = selectedFeature ? getBounds(selectedFeature) : undefined;
-
+      const boundaryFeature = geoJson.features[0];
+      const bounds = boundaryFeature ? getBounds(boundaryFeature) : undefined;
+      const center = getGeometryPoint(props.centroid) ?? [34.3, -13.25];
       const map = new maplibregl.Map({
         container: mapContainer.value as HTMLElement,
         style: {
@@ -77,14 +59,12 @@ export const ConstituencyMap = component$<{
             {
               id: "background",
               type: "background",
-              paint: {
-                "background-color": "#efe6d9",
-              },
+              paint: { "background-color": "#efe6d9" },
             },
           ],
         },
-        center: [center.lng, center.lat],
-        zoom: 8.8,
+        center,
+        zoom: bounds ? 8.8 : 6.5,
         attributionControl: false,
         interactive: true,
       });
@@ -93,112 +73,103 @@ export const ConstituencyMap = component$<{
         new maplibregl.NavigationControl({ visualizePitch: false }),
         "top-right",
       );
-
       map.once("load", () => {
-        map.addSource("constituencies", {
+        map.addSource("constituency-profile", {
           type: "geojson",
           data: geoJson,
         });
-
         map.addLayer({
           id: "selected-constituency-fill",
           type: "fill",
-          source: "constituencies",
-          filter: [
-            "all",
-            ["==", ["get", "kind"], "constituency"],
-            ["==", ["get", "id"], constituencyId],
-          ],
-          paint: {
-            "fill-color": winnerColor,
-            "fill-opacity": 0.42,
-          },
+          source: "constituency-profile",
+          filter: ["==", ["get", "kind"], "constituency"],
+          paint: { "fill-color": winnerColor, "fill-opacity": 0.42 },
         });
-
         map.addLayer({
           id: "selected-constituency-outline",
           type: "line",
-          source: "constituencies",
-          filter: [
-            "all",
-            ["==", ["get", "kind"], "constituency"],
-            ["==", ["get", "id"], constituencyId],
-          ],
-          paint: {
-            "line-color": "#0a0a0a",
-            "line-width": 2,
-          },
+          source: "constituency-profile",
+          filter: ["==", ["get", "kind"], "constituency"],
+          paint: { "line-color": "#0a0a0a", "line-width": 2 },
         });
-
         map.addLayer({
-          id: "ward-outlines",
-          type: "line",
-          source: "constituencies",
-          filter: [
-            "all",
-            ["==", ["get", "kind"], "ward"],
-            ["==", ["get", "parentId"], constituencyId],
-          ],
+          id: "registration-centres",
+          type: "circle",
+          source: "constituency-profile",
+          filter: ["==", ["get", "kind"], "registration-centre"],
           paint: {
-            "line-color": "#0a0a0a",
-            "line-dasharray": [2, 2],
-            "line-opacity": 0.76,
-            "line-width": 1.4,
+            "circle-color": "#fffaf2",
+            "circle-radius": 4,
+            "circle-stroke-color": "#0a0a0a",
+            "circle-stroke-width": 1.5,
           },
         });
 
-        if (bounds) {
-          map.fitBounds(bounds, { padding: 44, duration: 0 });
-        }
+        if (bounds) map.fitBounds(bounds, { padding: 44, duration: 0 });
       });
 
-      cleanup(() => {
-        map.remove();
-      });
-    });
+      cleanup(() => map.remove());
+    } catch {
+      mapError.value = true;
+    }
+  });
 
-    return (
-      <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-              Constituency map
-            </p>
-            <h2 class="mt-2 font-[var(--font-heading)] text-3xl">
-              {constituencyName}
-            </h2>
-          </div>
-          <p class="text-sm text-[var(--color-muted)]">
-            {center.lat.toFixed(3)}, {center.lng.toFixed(3)}
+  return (
+    <section class="border editorial-rule bg-[var(--color-panel)] p-5 md:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+            Constituency map
           </p>
+          <h2 class="mt-2 font-[var(--font-heading)] text-3xl">
+            {props.constituencyName}
+          </h2>
         </div>
+        <p class="text-sm text-[var(--color-muted)]">
+          {props.registrationCentres.length} registration centres
+        </p>
+      </div>
 
+      {!props.geometry && (
+        <p class="mt-5 border editorial-rule bg-[var(--color-paper)] p-5 text-sm leading-6 text-[var(--color-muted)]">
+          Boundary geometry is not available from the civic-data service for
+          this constituency.
+        </p>
+      )}
+      {props.geometry && (
         <div
           class="mt-5 flex h-[360px] items-center justify-center overflow-hidden border editorial-rule bg-[var(--color-paper)] text-center text-sm leading-6 text-[var(--color-muted)]"
           ref={mapContainer}
           role="img"
-          aria-label={`${constituencyName} map showing ${selectedYear} ${winnerParty} winner color and ward outlines`}
+          aria-label={`${props.constituencyName} boundary map with ${props.registrationCentres.length} registration centres`}
         >
-          Map loading. {constituencyName} is centered near{" "}
-          {center.lat.toFixed(3)}, {center.lng.toFixed(3)}.
+          {mapError.value
+            ? "The boundary map could not be initialized."
+            : `Loading the ${props.constituencyName} boundary map.`}
         </div>
+      )}
 
-        <div class="mt-4 flex flex-wrap gap-4 text-sm text-[var(--color-muted)]">
+      <div class="mt-4 flex flex-wrap gap-4 text-sm text-[var(--color-muted)]">
+        {props.winnerParty && props.selectedYear && (
           <span class="flex items-center gap-2">
             <span
               class="block h-3 w-3"
               style={{ backgroundColor: winnerColor }}
             />
-            {selectedYear} winner: {winnerParty}
+            {props.selectedYear} parliamentary winner: {props.winnerParty}
           </span>
-          <span>Ward outlines: {wards.join(", ")}</span>
-        </div>
-      </section>
-    );
-  },
-);
+        )}
+        <span>
+          Wards: {props.wards.length ? props.wards.join(", ") : "none listed"}
+        </span>
+      </div>
+    </section>
+  );
+});
 
-function getBounds(feature: ConstituencyMapFeature): Bounds | undefined {
+function getBounds(
+  feature: Feature<Geometry, ConstituencyMapProperties>,
+): Bounds | undefined {
   const coordinates =
     feature.geometry && "coordinates" in feature.geometry
       ? collectPositions(feature.geometry.coordinates)

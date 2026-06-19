@@ -19,7 +19,6 @@
     "lint": "eslint \"src/**/*.ts*\"",
     "preview": "qwik build preview && vite preview --open",
     "start": "bun run dev",
-    "validate.data": "bun scripts/validate-mock-data.ts",
     "qwik": "qwik"
   },
   "devDependencies": {

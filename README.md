@@ -46,6 +46,7 @@ Public civic reads go through Qwik route loaders and the Rust GraphQL API.
 
 ```bash
 bun test scripts/graphql-client.test.ts
+bun test scripts/constituency-detail.test.ts
 bun run build.types
 bun run lint
 bun run format.check
@@ -54,9 +55,10 @@ bun run build
 
 ## Integration Status
 
-Landing and search routes now use the real backend constituency/election API,
-paginate through the active `MW-PARL-229` boundary set, and show an explicit
-unavailable state rather than falling back to mocks. Constituency detail,
-charts, and the MapLibre sample file are converted in the next phase.
+Landing, search, and constituency detail routes use the real backend API. The
+detail loader resolves public slugs, combines matching current and historic
+constituency contests, and preserves public error codes/request IDs. MapLibre
+uses only the selected backend boundary and registration-centre points; no
+static constituency GeoJSON or mock runtime fallback remains.
 
 See `INTEGRATION_CONTINUATION.md` for the cross-repository phase checklist.

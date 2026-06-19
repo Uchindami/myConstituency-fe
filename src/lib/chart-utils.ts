@@ -1,5 +1,5 @@
 import { scaleBand, scaleLinear } from "d3";
-import type { ElectionResult } from "@/data/mock/constituencies";
+import type { ElectionResult } from "@/lib/civic-types";
 
 export type DominanceTimelinePoint = {
   year: number;

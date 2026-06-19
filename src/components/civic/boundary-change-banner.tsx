@@ -1,5 +1,5 @@
 import { component$ } from "@builder.io/qwik";
-import type { BoundaryVersion } from "@/data/mock/constituencies";
+import type { BoundaryVersion } from "@/lib/civic-types";
 
 export const BoundaryChangeBanner = component$<{
   currentBoundary: BoundaryVersion;

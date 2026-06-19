@@ -1,5 +1,5 @@
 import { component$ } from "@builder.io/qwik";
-import type { CandidateResult } from "@/data/mock/constituencies";
+import type { CandidateResult } from "@/lib/civic-types";
 import { getPartyColor } from "@/lib/party-colors";
 import { CandidateImage } from "./candidate-image";
 import { PartyBar } from "./party-bar";

@@ -1,8 +1,9 @@
 # Source Types
 
-Generated GraphQL and Supabase-facing source types should live here when they
-are available from the backend contract.
+Generated GraphQL source types should live here when code generation is
+introduced. Supabase remains limited to authentication/session concerns; civic
+data is read through the Rust GraphQL service.
 
-During the local-first mock phase, data files in `src/data/mock` should stay
-small and should only use fields defined in `GUIDELINES.md` or generated source
-types added to this directory.
+The current integration uses explicit backend response types in
+`src/lib/civic-api.server.ts` and frontend-normalized domain types in
+`src/lib/civic-types.ts`.

@@ -1,10 +1,13 @@
 import { component$ } from "@builder.io/qwik";
-import type { ElectionType } from "@/data/mock/constituencies";
+import type { ElectionType } from "@/lib/civic-types";
 
 const electionTypeLabels: Record<ElectionType, string> = {
   general: "General",
-  tripartite: "Tripartite",
-  "fresh-presidential": "Fresh presidential",
+  parliamentary: "Parliamentary",
+  presidential: "Presidential",
+  local: "Local government",
+  "by-election": "By-election",
+  unknown: "Election",
 };
 
 export const ElectionTypeBadge = component$<{

@@ -1,5 +1,5 @@
 import { component$ } from "@builder.io/qwik";
-import type { WardResult } from "@/data/mock/constituencies";
+import type { WardResult } from "@/lib/civic-types";
 import { CandidateCard } from "./candidate-card";
 import { PartyBar } from "./party-bar";
 

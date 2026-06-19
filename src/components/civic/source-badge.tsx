@@ -1,5 +1,5 @@
 import { component$ } from "@builder.io/qwik";
-import type { DataSource } from "@/data/mock/constituencies";
+import type { DataSource } from "@/lib/civic-types";
 
 export const SourceBadge = component$<{ source: DataSource }>(({ source }) => (
   <details class="group border-t editorial-rule pt-3 text-sm leading-6">

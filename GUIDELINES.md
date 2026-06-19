@@ -62,9 +62,9 @@ objects in Qwik state, or serialize full GeoJSON through loaders/signals.
 
 ## Data Rules
 
-Use the Rust GraphQL backend for civic data. Landing and search are integrated;
-remaining detail/map mocks are temporary migration inputs only and must not be used
-as runtime fallback when the backend is unavailable.
+Use the Rust GraphQL backend for civic data. Landing, search, detail, charts,
+wards, registration centres, and maps are integrated. Do not use mock civic
+records as runtime fallback when the backend is unavailable.
 
 Every boundary-sensitive constituency and result must include:
 

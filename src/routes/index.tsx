@@ -3,18 +3,21 @@ import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
 import { loadLandingData, type RecentElection } from "@/lib/civic-api.server";
 import type { ConstituencySummary } from "@/lib/constituency-summaries";
 import { resolveGraphqlUrl } from "@/lib/graphql.server";
+import { ProvisionalResults } from "@/components/civic";
+import type { ProvisionalElectionRecord } from "@/lib/civic-types";
 
 export const useLandingData = routeLoader$(async ({ env }) => {
   const endpoint = resolveGraphqlUrl((name) => env.get(name));
 
   try {
-    const { constituencies, recentElections, totalCount } =
+    const { constituencies, recentElections, provisionalPreview, totalCount } =
       await loadLandingData(endpoint);
 
     return {
       available: true as const,
       constituencies,
       recentElections,
+      provisionalPreview,
       totalCount,
       error: null,
     };
@@ -24,6 +27,7 @@ export const useLandingData = routeLoader$(async ({ env }) => {
       available: false as const,
       constituencies: [] as ConstituencySummary[],
       recentElections: [] as RecentElection[],
+      provisionalPreview: [] as ProvisionalElectionRecord[],
       totalCount: 0,
       error: "Civic data is temporarily unavailable. Please try again shortly.",
     };
@@ -78,6 +82,14 @@ export default component$(() => {
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="page-shell py-12">
+        <ProvisionalResults
+          compact
+          records={landingData.value.provisionalPreview}
+          title="2025 election draft preview"
+        />
       </section>
 
       {!landingData.value.available && (
@@ -252,6 +264,11 @@ export const ElectionCard = component$<{ election: RecentElection }>(
       <p class="mt-2 text-sm text-[var(--color-muted)]">
         Boundary set {election.boundarySetCode}
       </p>
+      {election.resultStatus === "PROVISIONAL" && (
+        <p class="mt-3 text-xs font-semibold uppercase text-amber-800">
+          Provisional result data available
+        </p>
+      )}
     </article>
   ),
 );

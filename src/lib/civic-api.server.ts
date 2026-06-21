@@ -6,6 +6,7 @@ import type {
   ElectionResult,
   ElectionType,
   GeoJsonGeometry,
+  ProvisionalElectionRecord,
 } from "@/lib/civic-types";
 import type { ConstituencySummary } from "@/lib/constituency-summaries";
 
@@ -34,6 +35,7 @@ export type RecentElection = {
   year: number;
   type: string;
   boundarySetCode: string;
+  resultStatus?: string;
 };
 
 type BackendElection = {
@@ -43,10 +45,22 @@ type BackendElection = {
   year: number;
   type: string;
   boundarySet: { code: string };
+  resultStatus?: string | null;
+};
+
+type BackendProvisionalResult = {
+  recordId: string;
+  component: "PRESIDENTIAL" | "PARLIAMENTARY" | "LOCAL_GOVERNMENT";
+  resultStatus: "UNOFFICIAL_DRAFT";
+  sourceStatus: string;
+  payload: Record<string, unknown>;
 };
 
 type LandingResponse = BackendDirectoryPage & {
   elections: BackendElection[];
+  presidentialPreview: BackendProvisionalResult[];
+  parliamentaryPreview: BackendProvisionalResult[];
+  localGovernmentPreview: BackendProvisionalResult[];
 };
 
 type BackendSource = {
@@ -157,10 +171,55 @@ const LANDING_QUERY = `
       slug
       year
       type
+      resultStatus
       boundarySet { code }
     }
+    presidentialPreview: provisionalElectionResults(
+      electionKey: "2025-general"
+      filter: { component: PRESIDENTIAL }
+      pagination: { limit: 2, offset: 0 }
+    ) { recordId component resultStatus sourceStatus payload }
+    parliamentaryPreview: provisionalElectionResults(
+      electionKey: "2025-general"
+      filter: { component: PARLIAMENTARY }
+      pagination: { limit: 2, offset: 0 }
+    ) { recordId component resultStatus sourceStatus payload }
+    localGovernmentPreview: provisionalElectionResults(
+      electionKey: "2025-general"
+      filter: { component: LOCAL_GOVERNMENT }
+      pagination: { limit: 2, offset: 0 }
+    ) { recordId component resultStatus sourceStatus payload }
   }
 `;
+
+const PROVISIONAL_CONSTITUENCY_QUERY = `
+  query FrontendProvisionalResults(
+    $constituencyCode: String
+    $districtName: String
+  ) {
+    parliamentary: provisionalElectionResults(
+      electionKey: "2025-general"
+      filter: { component: PARLIAMENTARY, constituencyCode: $constituencyCode }
+      pagination: { limit: 100, offset: 0 }
+    ) { recordId component resultStatus sourceStatus payload }
+    presidential: provisionalElectionResults(
+      electionKey: "2025-general"
+      filter: { component: PRESIDENTIAL, districtName: $districtName }
+      pagination: { limit: 100, offset: 0 }
+    ) { recordId component resultStatus sourceStatus payload }
+    localGovernment: provisionalElectionResults(
+      electionKey: "2025-general"
+      filter: { component: LOCAL_GOVERNMENT, constituencyCode: $constituencyCode }
+      pagination: { limit: 100, offset: 0 }
+    ) { recordId component resultStatus sourceStatus payload }
+  }
+`;
+
+type ProvisionalConstituencyResponse = {
+  parliamentary: BackendProvisionalResult[];
+  presidential: BackendProvisionalResult[];
+  localGovernment: BackendProvisionalResult[];
+};
 
 const DIRECTORY_QUERY = `
   query FrontendDirectory($search: String, $limit: Int!, $offset: Int!) {
@@ -250,6 +309,7 @@ export async function loadLandingData(endpoint: string): Promise<{
   constituencies: ConstituencySummary[];
   totalCount: number;
   recentElections: RecentElection[];
+  provisionalPreview: ProvisionalElectionRecord[];
 }> {
   const data = await graphqlRequest<LandingResponse>(endpoint, LANDING_QUERY);
 
@@ -257,6 +317,11 @@ export async function loadLandingData(endpoint: string): Promise<{
     constituencies: data.constituencyDirectory.items.map(mapConstituencySummary),
     totalCount: data.constituencyDirectory.totalCount,
     recentElections: mapRecentElections(data.elections),
+    provisionalPreview: [
+      ...data.presidentialPreview,
+      ...data.parliamentaryPreview,
+      ...data.localGovernmentPreview,
+    ].map(mapProvisionalResult),
   };
 }
 
@@ -302,6 +367,17 @@ export async function loadConstituencyProfile(
         list.findIndex((entry) => entry.contestId === result.contestId) === index,
     )
     .sort((left, right) => left.electionYear - right.electionYear);
+  const districtName =
+    current.pollingCentres.find((centre) => centre.districtName)?.districtName ??
+    undefined;
+  const provisional = await graphqlRequest<ProvisionalConstituencyResponse>(
+    endpoint,
+    PROVISIONAL_CONSTITUENCY_QUERY,
+    {
+      constituencyCode: current.code ?? null,
+      districtName: districtName ?? null,
+    },
+  );
 
   return {
     id: current.id,
@@ -309,9 +385,7 @@ export async function loadConstituencyProfile(
     code: current.code ?? undefined,
     name: current.name,
     region: formatEnumLabel(current.region),
-    districtName:
-      current.pollingCentres.find((centre) => centre.districtName)?.districtName ??
-      undefined,
+    districtName,
     boundarySet: {
       code: current.boundarySet.code,
       name: current.boundarySet.name,
@@ -353,6 +427,11 @@ export async function loadConstituencyProfile(
         }
       : undefined,
     parliamentaryResults,
+    provisionalResults: [
+      ...provisional.parliamentary,
+      ...provisional.presidential,
+      ...provisional.localGovernment,
+    ].map(mapProvisionalResult),
     sources: current.sources.map(mapSource),
   };
 }
@@ -382,9 +461,43 @@ function mapRecentElections(elections: BackendElection[]): RecentElection[] {
       year: election.year,
       type: formatEnumLabel(election.type),
       boundarySetCode: election.boundarySet.code,
+      resultStatus: election.resultStatus ?? undefined,
     }))
     .sort((left, right) => right.year - left.year)
     .slice(0, 3);
+}
+
+function mapProvisionalResult(
+  record: BackendProvisionalResult,
+): ProvisionalElectionRecord {
+  const payload = record.payload;
+  const source = isObject(payload._source) ? payload._source : {};
+  return {
+    recordId: record.recordId,
+    component: record.component,
+    resultStatus: record.resultStatus,
+    sourceStatus: record.sourceStatus,
+    candidateName: optionalString(payload.candidate_name),
+    party: optionalString(payload.party_raw),
+    votes: optionalNumber(payload.votes),
+    constituencyCode: optionalString(payload.constituency_code),
+    districtName: optionalString(payload.district_name),
+    wardCode: optionalString(payload.ward_code),
+    rawText: optionalString(payload.raw_text),
+    sourceUrl: optionalString(source.url_or_path),
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 function mapParliamentaryResult(history: {

@@ -38,6 +38,21 @@ export type DataSource = {
   confidence?: string;
 };
 
+export type ProvisionalElectionRecord = {
+  recordId: string;
+  component: "PRESIDENTIAL" | "PARLIAMENTARY" | "LOCAL_GOVERNMENT";
+  resultStatus: "UNOFFICIAL_DRAFT";
+  sourceStatus: string;
+  candidateName?: string;
+  party?: string;
+  votes?: number;
+  constituencyCode?: string;
+  districtName?: string;
+  wardCode?: string;
+  rawText?: string;
+  sourceUrl?: string;
+};
+
 export type ElectionResult = {
   contestId: string;
   electionName: string;
@@ -104,6 +119,7 @@ export type ConstituencyProfile = {
     registeredVoters?: number;
   };
   parliamentaryResults: ElectionResult[];
+  provisionalResults: ProvisionalElectionRecord[];
   sources: DataSource[];
 };
 import type { Geometry } from "geojson";

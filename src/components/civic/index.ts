@@ -5,5 +5,6 @@ export { ElectionTypeBadge } from "./election-type-badge";
 export { LocalGovernmentResults } from "./local-government-results";
 export { PartyBar, type PartyBarSegment } from "./party-bar";
 export { PartyLegend } from "./party-legend";
+export { ProvisionalResults } from "./provisional-results";
 export { SourceBadge } from "./source-badge";
 export { TripartiteElectionGuard } from "./tripartite-election-guard";

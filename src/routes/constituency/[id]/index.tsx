@@ -6,6 +6,7 @@ import {
   CandidateCard,
   ElectionTypeBadge,
   PartyLegend,
+  ProvisionalResults,
   SourceBadge,
 } from "@/components/civic";
 import { ConstituencyMap } from "@/components/map";
@@ -217,15 +218,9 @@ export default component$(() => {
           <DominanceTimeline results={constituency.parliamentaryResults} />
           <VoteSwingChart results={constituency.parliamentaryResults} />
 
-          <AvailabilityPanel
-            eyebrow="Presidential results"
-            title="No constituency-level presidential result"
-            message="The backend currently stores presidential results at their source reporting level. National presidential totals are not silently attributed to this constituency."
-          />
-          <AvailabilityPanel
-            eyebrow="Local government results"
-            title="Ward contests not available"
-            message="Real current wards are listed below, but no source-backed councillor contests are exposed for these active ward records yet."
+          <ProvisionalResults
+            records={constituency.provisionalResults}
+            title={`2025 records for ${constituency.name}`}
           />
 
           <WardDirectory constituency={constituency} />

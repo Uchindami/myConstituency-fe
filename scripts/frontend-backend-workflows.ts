@@ -9,6 +9,7 @@ type WorkflowName = "landing" | "search" | "constituency";
 type Measurement = {
   workflow: WorkflowName;
   durationMs: number;
+  graphqlRequests: number;
   ok: boolean;
   resultCount?: number;
   error?: string;
@@ -37,6 +38,19 @@ const workflows: WorkflowName[] =
   requestedWorkflow === "all"
     ? ["landing", "search", "constituency"]
     : [requestedWorkflow as WorkflowName];
+
+let graphqlRequestCount = 0;
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (input, init) => {
+  const url =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  if (url === endpoint) graphqlRequestCount += 1;
+  return originalFetch(input, init);
+};
 
 if (
   !workflows.every((workflow) =>
@@ -74,11 +88,13 @@ const measurements: Measurement[] = [];
 for (let iteration = 0; iteration < iterations; iteration += 1) {
   for (const workflow of workflows) {
     const startedAt = performance.now();
+    const requestsBefore = graphqlRequestCount;
     try {
       const resultCount = await runWorkflow(workflow);
       measurements.push({
         workflow,
         durationMs: performance.now() - startedAt,
+        graphqlRequests: graphqlRequestCount - requestsBefore,
         ok: true,
         resultCount,
       });
@@ -86,6 +102,7 @@ for (let iteration = 0; iteration < iterations; iteration += 1) {
       measurements.push({
         workflow,
         durationMs: performance.now() - startedAt,
+        graphqlRequests: graphqlRequestCount - requestsBefore,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
       });
@@ -111,6 +128,7 @@ const summaries = workflows.map((workflow) => {
     workflow,
     runs: results.length,
     failures: results.filter((measurement) => !measurement.ok).length,
+    graphqlRequests: results.map((measurement) => measurement.graphqlRequests),
     latencyMs: {
       min: Number(Math.min(...durations).toFixed(2)),
       p50: Number(percentile(durations, 0.5).toFixed(2)),

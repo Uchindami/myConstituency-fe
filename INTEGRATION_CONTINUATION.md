@@ -13,6 +13,22 @@ Complete and commit one phase at a time.
 - Phase 3: real slug-based constituency profiles, current/historic
   parliamentary contests, candidate/chart adapters, backend boundary geometry,
   wards, registration centres, and removal of mock/static map fallback.
+- Performance Phase 3: landing, backend-filtered directory search, and
+  constituency detail now use one bounded GraphQL HTTP operation each. Search
+  pagination uses `q` and `page` URL parameters, and detail consumes the
+  consolidated `constituencyElectionHistory` read model instead of querying
+  every election and contest separately.
+
+## Performance Verification
+
+- Focused tests assert one GraphQL HTTP operation for landing, search, and
+  constituency detail.
+- The isolated updated backend returned zero GraphQL failures and one request
+  per workflow across three runs.
+- The isolated benchmark used one database connection with Redis unavailable;
+  its multi-second latency is a contention baseline, not a production SLO
+  result. Repeat warm-cache load tests with the normal pool and on the release
+  VPS before setting SLOs.
 
 ## Remaining
 

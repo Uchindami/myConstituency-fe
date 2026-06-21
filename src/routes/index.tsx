@@ -1,10 +1,6 @@
-import { component$, useSignal } from "@builder.io/qwik";
+import { component$ } from "@builder.io/qwik";
 import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
-import {
-  loadConstituencySummaries,
-  loadRecentElections,
-  type RecentElection,
-} from "@/lib/civic-api.server";
+import { loadLandingData, type RecentElection } from "@/lib/civic-api.server";
 import type { ConstituencySummary } from "@/lib/constituency-summaries";
 import { resolveGraphqlUrl } from "@/lib/graphql.server";
 
@@ -12,15 +8,14 @@ export const useLandingData = routeLoader$(async ({ env }) => {
   const endpoint = resolveGraphqlUrl((name) => env.get(name));
 
   try {
-    const [constituencies, recentElections] = await Promise.all([
-      loadConstituencySummaries(endpoint),
-      loadRecentElections(endpoint),
-    ]);
+    const { constituencies, recentElections, totalCount } =
+      await loadLandingData(endpoint);
 
     return {
       available: true as const,
       constituencies,
       recentElections,
+      totalCount,
       error: null,
     };
   } catch (error) {
@@ -29,6 +24,7 @@ export const useLandingData = routeLoader$(async ({ env }) => {
       available: false as const,
       constituencies: [] as ConstituencySummary[],
       recentElections: [] as RecentElection[],
+      totalCount: 0,
       error: "Civic data is temporarily unavailable. Please try again shortly.",
     };
   }
@@ -36,21 +32,6 @@ export const useLandingData = routeLoader$(async ({ env }) => {
 
 export default component$(() => {
   const landingData = useLandingData();
-  const searchQuery = useSignal("");
-
-  const matchingConstituencies = landingData.value.constituencies.filter(
-    (constituency) => {
-      const query = searchQuery.value.trim().toLowerCase();
-      if (!query) return true;
-
-      return [constituency.name, constituency.region, constituency.code]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(query);
-    },
-  );
-
   return (
     <main>
       <section class="border-b editorial-rule">
@@ -89,7 +70,7 @@ export default component$(() => {
             <div class="mt-6 grid grid-cols-2 gap-x-6 gap-y-5">
               <StatValue
                 label="loaded constituencies"
-                value={landingData.value.constituencies.length.toString()}
+                value={landingData.value.totalCount.toString()}
               />
               <StatValue label="boundary seats" value="229" />
               <StatValue label="boundary set" value="2022" />
@@ -115,28 +96,39 @@ export default component$(() => {
           <p class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
             Search
           </p>
-          <label class="mt-4 block" for="constituency-search">
-            <span class="sr-only">Search by constituency, region, or code</span>
-            <input
-              id="constituency-search"
-              class="w-full border border-[var(--color-rule)] bg-[var(--color-panel)] px-4 py-4 text-lg outline-none focus:border-[var(--color-ink)]"
-              placeholder="Search by constituency, region, or code"
-              type="search"
-              value={searchQuery.value}
-              onInput$={(_, element) => {
-                searchQuery.value = element.value;
-              }}
-            />
-          </label>
+          <form
+            action="/search/"
+            class="mt-4 grid gap-3 md:grid-cols-[1fr_auto]"
+            method="get"
+          >
+            <label for="constituency-search">
+              <span class="sr-only">
+                Search by constituency, region, or code
+              </span>
+              <input
+                id="constituency-search"
+                class="w-full border border-[var(--color-rule)] bg-[var(--color-panel)] px-4 py-4 text-lg outline-none focus:border-[var(--color-ink)]"
+                name="q"
+                placeholder="Search by constituency, region, or code"
+                type="search"
+              />
+            </label>
+            <button
+              class="border border-[var(--color-ink)] bg-[var(--color-ink)] px-5 py-4 font-semibold text-[var(--color-paper)]"
+              type="submit"
+            >
+              Search
+            </button>
+          </form>
           <div class="mt-4 grid gap-3">
-            {matchingConstituencies.slice(0, 4).map((constituency) => (
+            {landingData.value.constituencies.map((constituency) => (
               <ConstituencySearchCard
                 key={constituency.id}
                 constituency={constituency}
               />
             ))}
             {landingData.value.available &&
-              matchingConstituencies.length === 0 && (
+              landingData.value.constituencies.length === 0 && (
                 <p class="border editorial-rule px-4 py-5 text-[var(--color-muted)]">
                   No current constituency matches that search.
                 </p>

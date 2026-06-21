@@ -1,23 +1,39 @@
 import { component$ } from "@builder.io/qwik";
 import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
-import { loadConstituencySummaries } from "@/lib/civic-api.server";
-import {
-  searchConstituencySummaries,
-  type ConstituencySummary,
-} from "@/lib/constituency-summaries";
+import { loadConstituencyDirectory } from "@/lib/civic-api.server";
+import type { ConstituencySummary } from "@/lib/constituency-summaries";
 import { resolveGraphqlUrl } from "@/lib/graphql.server";
+
+const PAGE_SIZE = 50;
 
 export const useSearchData = routeLoader$(async ({ env, url }) => {
   const query = url.searchParams.get("q") ?? "";
+  const requestedPage = Number.parseInt(
+    url.searchParams.get("page") ?? "1",
+    10,
+  );
+  const page =
+    Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const offset = (page - 1) * PAGE_SIZE;
   const endpoint = resolveGraphqlUrl((name) => env.get(name));
 
   try {
-    const allConstituencies = await loadConstituencySummaries(endpoint);
+    const directory = await loadConstituencyDirectory(endpoint, {
+      query,
+      limit: PAGE_SIZE,
+      offset,
+    });
+    const pageCount = Math.max(1, Math.ceil(directory.totalCount / PAGE_SIZE));
     return {
       available: true as const,
-      constituencies: searchConstituencySummaries(allConstituencies, query),
+      constituencies: directory.constituencies,
       query,
-      totalCount: allConstituencies.length,
+      totalCount: directory.totalCount,
+      page,
+      pageCount,
+      offset,
+      hasPrevious: page > 1,
+      hasNext: page < pageCount,
       error: null,
     };
   } catch (error) {
@@ -27,6 +43,11 @@ export const useSearchData = routeLoader$(async ({ env, url }) => {
       constituencies: [] as ConstituencySummary[],
       query,
       totalCount: 0,
+      page,
+      pageCount: 1,
+      offset,
+      hasPrevious: false,
+      hasNext: false,
       error: "The constituency directory is temporarily unavailable.",
     };
   }
@@ -80,8 +101,11 @@ export default component$(() => {
       </form>
 
       <p class="mt-4 text-sm text-[var(--color-muted)]">
-        Showing {searchData.value.constituencies.length} of{" "}
-        {searchData.value.totalCount} constituencies
+        Showing{" "}
+        {searchData.value.constituencies.length > 0
+          ? `${searchData.value.offset + 1}-${searchData.value.offset + searchData.value.constituencies.length}`
+          : "0"}{" "}
+        of {searchData.value.totalCount} constituencies
         {searchData.value.query ? ` for "${searchData.value.query}"` : ""}.
       </p>
 
@@ -115,9 +139,54 @@ export default component$(() => {
             </p>
           )}
       </div>
+
+      {searchData.value.available && searchData.value.pageCount > 1 && (
+        <nav
+          aria-label="Constituency directory pages"
+          class="mt-8 flex items-center justify-between border-t editorial-rule pt-5"
+        >
+          {searchData.value.hasPrevious ? (
+            <a
+              class="border editorial-rule px-4 py-3 font-semibold"
+              href={directoryPageUrl(
+                searchData.value.query,
+                searchData.value.page - 1,
+              )}
+            >
+              Previous
+            </a>
+          ) : (
+            <span />
+          )}
+          <span class="text-sm text-[var(--color-muted)]">
+            Page {searchData.value.page} of {searchData.value.pageCount}
+          </span>
+          {searchData.value.hasNext ? (
+            <a
+              class="border editorial-rule px-4 py-3 font-semibold"
+              href={directoryPageUrl(
+                searchData.value.query,
+                searchData.value.page + 1,
+              )}
+            >
+              Next
+            </a>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </main>
   );
 });
+
+function directoryPageUrl(query: string, page: number): string {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (page > 1) params.set("page", page.toString());
+  const search = params.toString();
+  return search ? `/search/?${search}` : "/search/";
+}
 
 export const head: DocumentHead = {
   title: "Browse Constituencies | myConstituency",

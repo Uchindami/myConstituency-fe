@@ -10,17 +10,21 @@ import type {
 import type { ConstituencySummary } from "@/lib/constituency-summaries";
 
 const ACTIVE_BOUNDARY_SET = "MW-PARL-229";
-const PAGE_SIZE = 100;
 
-type ConstituencyPage = {
-  constituencies: Array<{
-    id: string;
-    code?: string | null;
-    name: string;
-    slug: string;
-    region: string;
-    boundarySet: { code: string };
-  }>;
+type BackendDirectoryItem = {
+  id: string;
+  code?: string | null;
+  name: string;
+  slug: string;
+  region: string;
+  boundarySet: { code: string };
+};
+
+type BackendDirectoryPage = {
+  constituencyDirectory: {
+    items: BackendDirectoryItem[];
+    totalCount: number;
+  };
 };
 
 export type RecentElection = {
@@ -32,15 +36,17 @@ export type RecentElection = {
   boundarySetCode: string;
 };
 
-type ElectionPage = {
-  elections: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    year: number;
-    type: string;
-    boundarySet: { code: string };
-  }>;
+type BackendElection = {
+  id: string;
+  name: string;
+  slug?: string;
+  year: number;
+  type: string;
+  boundarySet: { code: string };
+};
+
+type LandingResponse = BackendDirectoryPage & {
+  elections: BackendElection[];
 };
 
 type BackendSource = {
@@ -94,11 +100,6 @@ type BackendConstituency = {
   sources: BackendSource[];
 };
 
-type ConstituencyProfileResponse = {
-  current?: BackendConstituency | null;
-  historic?: Pick<BackendConstituency, "id" | "slug"> | null;
-};
-
 type BackendCandidateResult = {
   id: string;
   votes: number;
@@ -117,58 +118,39 @@ type BackendCandidateResult = {
   };
 };
 
-type BackendElection = {
+type BackendContest = {
   id: string;
-  name: string;
-  year: number;
-  type: string;
-  boundarySet: { code: string };
+  contestType: string;
+  resultStatus: string;
+  office: { code: string; name: string; level: string };
+  summary: {
+    registeredVoters?: number | null;
+    totalVotesCast?: number | null;
+    validVotes?: number | null;
+    rejectedVotes?: number | null;
+    turnoutPercentage?: number | null;
+  };
+  results: BackendCandidateResult[];
+  sources: BackendSource[];
 };
 
-type ElectionDirectoryResponse = {
-  elections: BackendElection[];
-};
-
-type BackendElectionWithContests = BackendElection & {
-  contests: Array<{
-    id: string;
-    contestType: string;
-    resultStatus: string;
-    office: { code: string; name: string; level: string };
-    summary: {
-      registeredVoters?: number | null;
-      totalVotesCast?: number | null;
-      validVotes?: number | null;
-      rejectedVotes?: number | null;
-      turnoutPercentage?: number | null;
-    };
-    results: BackendCandidateResult[];
-    sources: BackendSource[];
+type ConstituencyProfileResponse = {
+  current?: BackendConstituency | null;
+  constituencyElectionHistory: Array<{
+    election: BackendElection;
+    contest: BackendContest;
   }>;
 };
 
-type BackendElectionContestResponse = {
-  election?: BackendElectionWithContests | null;
-};
-
-const CONSTITUENCIES_QUERY = `
-  query ConstituencyBrowse($limit: Int!, $offset: Int!) {
-    constituencies(
+const LANDING_QUERY = `
+  query FrontendLanding {
+    constituencyDirectory(
       filter: { boundarySetCode: "${ACTIVE_BOUNDARY_SET}", status: ACTIVE }
-      pagination: { limit: $limit, offset: $offset }
+      pagination: { limit: 4, offset: 0 }
     ) {
-      id
-      code
-      name
-      slug
-      region
-      boundarySet { code }
+      totalCount
+      items { id code name slug region boundarySet { code } }
     }
-  }
-`;
-
-const RECENT_ELECTIONS_QUERY = `
-  query RecentElections {
     elections(pagination: { limit: 20, offset: 0 }) {
       id
       name
@@ -180,8 +162,24 @@ const RECENT_ELECTIONS_QUERY = `
   }
 `;
 
-const CONSTITUENCY_PROFILE_QUERY = `
-  query ConstituencyFrontendProfile($slug: String!) {
+const DIRECTORY_QUERY = `
+  query FrontendDirectory($search: String, $limit: Int!, $offset: Int!) {
+    constituencyDirectory(
+      filter: {
+        search: $search
+        boundarySetCode: "${ACTIVE_BOUNDARY_SET}"
+        status: ACTIVE
+      }
+      pagination: { limit: $limit, offset: $offset }
+    ) {
+      totalCount
+      items { id code name slug region boundarySet { code } }
+    }
+  }
+`;
+
+const CONSTITUENCY_DETAIL_QUERY = `
+  query FrontendConstituencyDetail($slug: String!) {
     current: constituency(slug: $slug, boundarySetCode: "${ACTIVE_BOUNDARY_SET}") {
       id
       code
@@ -205,34 +203,12 @@ const CONSTITUENCY_PROFILE_QUERY = `
       latestVoterRegistration { year registeredVoters }
       sources { title publisher sourceType reliability url }
     }
-    historic: constituency(slug: $slug, boundarySetCode: "MW-PARL-193") {
-      id
-      slug
-    }
-  }
-`;
-
-const ELECTION_DIRECTORY_QUERY = `
-  query ElectionDirectory {
-    elections(pagination: { limit: 100, offset: 0 }) {
-      id
-      name
-      year
-      type
-      boundarySet { code }
-    }
-  }
-`;
-
-const CONSTITUENCY_ELECTION_CONTEST_QUERY = `
-  query ConstituencyElectionContest($electionId: ID!, $constituencyId: ID!) {
-    election(id: $electionId) {
-      id
-      name
-      year
-      type
-      boundarySet { code }
-      contests(filter: { constituencyId: $constituencyId }) {
+    constituencyElectionHistory(
+      slug: $slug
+      types: [GENERAL, PARLIAMENTARY, BY_ELECTION]
+    ) {
+      election { id name year type boundarySet { code } }
+      contest {
         id
         contestType
         resultStatus
@@ -263,105 +239,64 @@ const CONSTITUENCY_ELECTION_CONTEST_QUERY = `
   }
 `;
 
-export async function loadConstituencySummaries(
-  endpoint: string,
-): Promise<ConstituencySummary[]> {
-  const constituencies: ConstituencySummary[] = [];
+export type ConstituencyDirectoryResult = {
+  constituencies: ConstituencySummary[];
+  totalCount: number;
+  limit: number;
+  offset: number;
+};
 
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = await graphqlRequest<ConstituencyPage>(
-      endpoint,
-      CONSTITUENCIES_QUERY,
-      { limit: PAGE_SIZE, offset },
-    );
+export async function loadLandingData(endpoint: string): Promise<{
+  constituencies: ConstituencySummary[];
+  totalCount: number;
+  recentElections: RecentElection[];
+}> {
+  const data = await graphqlRequest<LandingResponse>(endpoint, LANDING_QUERY);
 
-    constituencies.push(
-      ...page.constituencies.map((constituency) => ({
-        id: constituency.id,
-        slug: constituency.slug,
-        code: constituency.code ?? undefined,
-        name: constituency.name,
-        region: formatEnumLabel(constituency.region),
-        boundarySetCode: constituency.boundarySet.code,
-      })),
-    );
-
-    if (page.constituencies.length < PAGE_SIZE) break;
-  }
-
-  return constituencies;
+  return {
+    constituencies: data.constituencyDirectory.items.map(mapConstituencySummary),
+    totalCount: data.constituencyDirectory.totalCount,
+    recentElections: mapRecentElections(data.elections),
+  };
 }
 
-export async function loadRecentElections(
+export async function loadConstituencyDirectory(
   endpoint: string,
-): Promise<RecentElection[]> {
-  const data = await graphqlRequest<ElectionPage>(endpoint, RECENT_ELECTIONS_QUERY);
+  options: { query: string; limit: number; offset: number },
+): Promise<ConstituencyDirectoryResult> {
+  const data = await graphqlRequest<BackendDirectoryPage>(
+    endpoint,
+    DIRECTORY_QUERY,
+    {
+      search: options.query.trim() || null,
+      limit: options.limit,
+      offset: options.offset,
+    },
+  );
 
-  return data.elections
-    .map((election) => ({
-      id: election.id,
-      name: election.name,
-      slug: election.slug,
-      year: election.year,
-      type: formatEnumLabel(election.type),
-      boundarySetCode: election.boundarySet.code,
-    }))
-    .sort((left, right) => right.year - left.year)
-    .slice(0, 3);
+  return {
+    constituencies: data.constituencyDirectory.items.map(mapConstituencySummary),
+    totalCount: data.constituencyDirectory.totalCount,
+    limit: options.limit,
+    offset: options.offset,
+  };
 }
 
 export async function loadConstituencyProfile(
   endpoint: string,
   slug: string,
 ): Promise<ConstituencyProfile | null> {
-  const profileData = await graphqlRequest<ConstituencyProfileResponse>(
+  const data = await graphqlRequest<ConstituencyProfileResponse>(
     endpoint,
-    CONSTITUENCY_PROFILE_QUERY,
+    CONSTITUENCY_DETAIL_QUERY,
     { slug },
   );
-  const current = profileData.current;
+  const current = data.current;
 
   if (!current) return null;
 
-  const electionDirectory = await graphqlRequest<ElectionDirectoryResponse>(
-    endpoint,
-    ELECTION_DIRECTORY_QUERY,
-  );
-  const constituencyBoundaryPairs = [
-    { id: current.id, boundarySetCode: current.boundarySet.code },
-    ...(profileData.historic
-      ? [{ id: profileData.historic.id, boundarySetCode: "MW-PARL-193" }]
-      : []),
-  ].filter(
-    (pair, index, list) =>
-      list.findIndex((entry) => entry.id === pair.id) === index,
-  );
-  const contestQueries = constituencyBoundaryPairs.flatMap((pair) =>
-    electionDirectory.elections
-      .filter(
-        (election) =>
-          election.boundarySet.code === pair.boundarySetCode &&
-          ["GENERAL", "PARLIAMENTARY", "BY_ELECTION"].includes(election.type),
-      )
-      .map((election) => ({
-        electionId: election.id,
-        constituencyId: pair.id,
-      })),
-  );
-  const electionResponses = await mapWithConcurrency(
-    contestQueries,
-    2,
-    (variables) =>
-      graphqlRequest<BackendElectionContestResponse>(
-          endpoint,
-          CONSTITUENCY_ELECTION_CONTEST_QUERY,
-          variables,
-        ),
-  );
-  const parliamentaryResults = electionResponses
-    .flatMap((response) =>
-      response.election ? mapParliamentaryResults(response.election) : [],
-    )
+  const parliamentaryResults = data.constituencyElectionHistory
+    .flatMap(mapParliamentaryResult)
     .filter(
       (result, index, list) =>
         list.findIndex((entry) => entry.contestId === result.contestId) === index,
@@ -422,41 +357,71 @@ export async function loadConstituencyProfile(
   };
 }
 
-function mapParliamentaryResults(
-  election: BackendElectionWithContests,
-): ElectionResult[] {
-  return election.contests
-      .filter(
-        (contest) =>
-          contest.contestType === "PARLIAMENTARY" ||
-          contest.office.code === "MEMBER_OF_PARLIAMENT",
-      )
-      .flatMap((contest): ElectionResult[] => {
-        const candidates = mapCandidates(contest.results, contest.summary.validVotes);
-        const winner =
-          candidates.find((candidate) => candidate.isWinner) ?? candidates[0];
+function mapConstituencySummary(
+  constituency: BackendDirectoryItem,
+): ConstituencySummary {
+  return {
+    id: constituency.id,
+    slug: constituency.slug,
+    code: constituency.code ?? undefined,
+    name: constituency.name,
+    region: formatEnumLabel(constituency.region),
+    boundarySetCode: constituency.boundarySet.code,
+  };
+}
 
-        if (!winner) return [];
+function mapRecentElections(elections: BackendElection[]): RecentElection[] {
+  return elections
+    .filter((election): election is BackendElection & { slug: string } =>
+      Boolean(election.slug),
+    )
+    .map((election) => ({
+      id: election.id,
+      name: election.name,
+      slug: election.slug,
+      year: election.year,
+      type: formatEnumLabel(election.type),
+      boundarySetCode: election.boundarySet.code,
+    }))
+    .sort((left, right) => right.year - left.year)
+    .slice(0, 3);
+}
 
-        return [{
-          contestId: contest.id,
-          electionName: election.name,
-          electionYear: election.year,
-          electionType: mapElectionType(election.type),
-          boundaryVersion:
-            election.boundarySet.code === ACTIVE_BOUNDARY_SET
-              ? "2022"
-              : "pre-2022",
-          boundarySetCode: election.boundarySet.code,
-          winner,
-          candidates,
-          registeredVoters: contest.summary.registeredVoters ?? undefined,
-          totalValidVotes: contest.summary.validVotes ?? undefined,
-          spoiltVotes: contest.summary.rejectedVotes ?? undefined,
-          turnoutPercentage: contest.summary.turnoutPercentage ?? undefined,
-          sources: contest.sources.map(mapSource),
-        }];
-      });
+function mapParliamentaryResult(history: {
+  election: BackendElection;
+  contest: BackendContest;
+}): ElectionResult[] {
+  const { contest, election } = history;
+  if (
+    contest.contestType !== "PARLIAMENTARY" &&
+    contest.office.code !== "MEMBER_OF_PARLIAMENT"
+  ) {
+    return [];
+  }
+
+  const candidates = mapCandidates(contest.results, contest.summary.validVotes);
+  const winner =
+    candidates.find((candidate) => candidate.isWinner) ?? candidates[0];
+  if (!winner) return [];
+
+  return [
+    {
+      contestId: contest.id,
+      electionName: election.name,
+      electionYear: election.year,
+      electionType: mapElectionType(election.type),
+      boundaryVersion:
+        election.boundarySet.code === ACTIVE_BOUNDARY_SET ? "2022" : "pre-2022",
+      boundarySetCode: election.boundarySet.code,
+      winner,
+      candidates,
+      registeredVoters: contest.summary.registeredVoters ?? undefined,
+      totalValidVotes: contest.summary.validVotes ?? undefined,
+      spoiltVotes: contest.summary.rejectedVotes ?? undefined,
+      turnoutPercentage: contest.summary.turnoutPercentage ?? undefined,
+      sources: contest.sources.map(mapSource),
+    },
+  ];
 }
 
 function mapCandidates(
@@ -512,30 +477,6 @@ function mapElectionType(value: string): ElectionType {
     default:
       return "unknown";
   }
-}
-
-async function mapWithConcurrency<TInput, TOutput>(
-  inputs: TInput[],
-  concurrency: number,
-  mapper: (input: TInput) => Promise<TOutput>,
-): Promise<TOutput[]> {
-  const results = new Array<TOutput>(inputs.length);
-  let nextIndex = 0;
-
-  async function worker(): Promise<void> {
-    while (nextIndex < inputs.length) {
-      const index = nextIndex++;
-      const input = inputs[index];
-
-      if (input !== undefined) results[index] = await mapper(input);
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, inputs.length) }, () => worker()),
-  );
-
-  return results;
 }
 
 export function formatEnumLabel(value: string): string {

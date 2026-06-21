@@ -9,9 +9,14 @@ afterEach(() => {
 });
 
 describe("constituency detail integration", () => {
-  test("maps a slug profile, historic parliamentary results, and geography", async () => {
-    const responses = [
-      {
+  test("loads profile, election history, and geography in one operation", async () => {
+    const requests: Array<{
+      query: string;
+      variables: Record<string, unknown>;
+    }> = [];
+    globalThis.fetch = async (_, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      return Response.json({
         data: {
           current: {
             id: "current-1",
@@ -63,10 +68,7 @@ describe("constituency detail integration", () => {
               areaKm2: 125.4,
               sourceLabel: "MEC boundary",
             },
-            latestVoterRegistration: {
-              year: 2025,
-              registeredVoters: 36273,
-            },
+            latestVoterRegistration: { year: 2025, registeredVoters: 36273 },
             sources: [
               {
                 title: "Constituency directory",
@@ -77,35 +79,16 @@ describe("constituency detail integration", () => {
               },
             ],
           },
-          historic: {
-            id: "historic-1",
-            slug: "lilongwe-msinja-north",
-          },
-        },
-      },
-      {
-        data: {
-          elections: [
+          constituencyElectionHistory: [
             {
-              id: "election-2019",
-              name: "2019 Tripartite Election",
-              year: 2019,
-              type: "GENERAL",
-              boundarySet: { code: "MW-PARL-193" },
-            },
-          ],
-        },
-      },
-      {
-        data: {
-          election: {
-            id: "election-2019",
-            name: "2019 Tripartite Election",
-            year: 2019,
-            type: "GENERAL",
-            boundarySet: { code: "MW-PARL-193" },
-            contests: [
-              {
+              election: {
+                id: "election-2019",
+                name: "2019 Tripartite Election",
+                year: 2019,
+                type: "GENERAL",
+                boundarySet: { code: "MW-PARL-193" },
+              },
+              contest: {
                 id: "contest-2019",
                 contestType: "PARLIAMENTARY",
                 resultStatus: "FINAL",
@@ -159,25 +142,21 @@ describe("constituency detail integration", () => {
                 ],
                 sources: [],
               },
-            ],
-          },
+            },
+          ],
         },
-      },
-    ];
-    let requestIndex = 0;
-
-    globalThis.fetch = async () =>
-      new Response(JSON.stringify(responses[requestIndex++]), {
-        status: 200,
-        headers: { "content-type": "application/json" },
       });
+    };
 
     const profile = await loadConstituencyProfile(
       "http://backend/graphql",
       "lilongwe-msinja-north",
     );
 
-    expect(profile?.slug).toBe("lilongwe-msinja-north");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.query).toContain("query FrontendConstituencyDetail");
+    expect(requests[0]?.query).toContain("constituencyElectionHistory");
+    expect(requests[0]?.variables).toEqual({ slug: "lilongwe-msinja-north" });
     expect(profile?.districtName).toBe("Lilongwe");
     expect(profile?.wards[0]?.name).toBe("Bunda");
     expect(profile?.registrationCentres[0]?.longitude).toBe(33.5);
@@ -188,17 +167,15 @@ describe("constituency detail integration", () => {
     expect(profile?.parliamentaryResults[0]?.candidates[1]?.name).toBe(
       "Vanwyk Mbubzi",
     );
-    expect(requestIndex).toBe(3);
   });
 
-  test("returns null without querying elections when the slug is absent", async () => {
+  test("returns null after one operation when the slug is absent", async () => {
     let requests = 0;
     globalThis.fetch = async () => {
       requests += 1;
-      return new Response(
-        JSON.stringify({ data: { current: null, historic: null } }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
+      return Response.json({
+        data: { current: null, constituencyElectionHistory: [] },
+      });
     };
 
     const profile = await loadConstituencyProfile(
@@ -215,10 +192,7 @@ describe("constituency detail integration", () => {
       {
         id: "current-1",
         name: "Lilongwe Msinja North",
-        geometry: {
-          type: "Polygon",
-          coordinates: [[[33.4, -13.9]]],
-        },
+        geometry: { type: "Polygon", coordinates: [[[33.4, -13.9]]] },
       },
       [
         {

@@ -1,9 +1,8 @@
 import {
   loadConstituencyProfile,
-  loadConstituencySummaries,
-  loadRecentElections,
+  loadConstituencyDirectory,
+  loadLandingData,
 } from "../src/lib/civic-api.server";
-import { searchConstituencySummaries } from "../src/lib/constituency-summaries";
 
 type WorkflowName = "landing" | "search" | "constituency";
 type Measurement = {
@@ -63,20 +62,18 @@ if (
 async function runWorkflow(workflow: WorkflowName): Promise<number> {
   switch (workflow) {
     case "landing": {
-      // This mirrors src/routes/index.tsx: both backend loaders run in parallel.
-      const [constituencies, elections] = await Promise.all([
-        loadConstituencySummaries(endpoint),
-        loadRecentElections(endpoint),
-      ]);
-      return constituencies.length + elections.length;
+      const landing = await loadLandingData(endpoint);
+      return landing.totalCount + landing.recentElections.length;
     }
     case "search": {
-      // Search currently reloads the directory, then filters locally in Qwik.
-      const constituencies = await loadConstituencySummaries(endpoint);
-      return searchConstituencySummaries(constituencies, searchQuery).length;
+      const directory = await loadConstituencyDirectory(endpoint, {
+        query: searchQuery,
+        limit: 50,
+        offset: 0,
+      });
+      return directory.constituencies.length;
     }
     case "constituency": {
-      // This includes profile + election directory + contest queries (concurrency 2).
       const profile = await loadConstituencyProfile(endpoint, slug);
       if (!profile) throw new Error(`constituency not found: ${slug}`);
       return profile.parliamentaryResults.length;

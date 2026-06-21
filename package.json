@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "format.check": "prettier --check .",
     "lint": "eslint \"src/**/*.ts*\"",
+    "perf:backend-workflows": "bun scripts/frontend-backend-workflows.ts",
     "preview": "qwik build preview && vite preview --open",
     "start": "bun run dev",
     "qwik": "qwik"
